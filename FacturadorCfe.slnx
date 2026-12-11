@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FacturadorCfe.App/FacturadorCfe.App.csproj" />
+    <Project Path="src/FacturadorCfe.Nucleo/FacturadorCfe.Nucleo.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FacturadorCfe.Pruebas/FacturadorCfe.Pruebas.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,18 @@
+{
+  "tipoCfe": 101,
+  "fecha": "2026-12-11",
+  "formaPago": "contado",
+  "moneda": "UYU",
+  "preciosIncluyenIva": true,
+  "emisor": {
+    "rut": "210000000019",
+    "razonSocial": "Empresa Ejemplo S.A.",
+    "codigoSucursal": 2,
+    "domicilioFiscal": "Calle Ejemplo 1234, esquina Otra Calle Inventada, Local 5, Galería Ficticia, Barrio Demo",
+    "ciudad": "Montevideo",
+    "departamento": "Montevideo"
+  },
+  "lineas": [
+    { "nombre": "Artículo de ejemplo", "cantidad": 1, "unidad": "N/A", "precioUnitario": 150, "iva": "basica" }
+  ]
+}

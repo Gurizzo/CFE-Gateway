@@ -1,0 +1,24 @@
+{
+  "tipoCfe": 111,
+  "fecha": "2026-12-11",
+  "formaPago": "credito",
+  "moneda": "UYU",
+  "emisor": {
+    "rut": "210000000019",
+    "razonSocial": "Empresa Ejemplo S.A.",
+    "nombreComercial": "Almacén Ejemplo",
+    "codigoSucursal": 1,
+    "domicilioFiscal": "Calle Ejemplo 1234",
+    "ciudad": "Montevideo",
+    "departamento": "Montevideo"
+  },
+  "receptor": {
+    "tipoDocumento": "rut",
+    "pais": "UY",
+    "documento": "210000010014",
+    "razonSocial": "Cliente Ejemplo S.R.L."
+  },
+  "lineas": [
+    { "nombre": "Edificio de ejemplo (monto exagerado a propósito)", "cantidad": 1, "unidad": "N/A", "precioUnitario": 25000000, "iva": "basica" }
+  ]
+}

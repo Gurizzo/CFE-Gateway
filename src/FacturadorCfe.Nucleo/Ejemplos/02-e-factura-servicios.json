@@ -1,0 +1,32 @@
+{
+  "tipoCfe": 111,
+  "fecha": "2026-12-05",
+  "formaPago": "credito",
+  "fechaVencimiento": "2027-01-04",
+  "moneda": "UYU",
+  "preciosIncluyenIva": false,
+  "emisor": {
+    "rut": "210000000019",
+    "razonSocial": "Empresa Ejemplo S.A.",
+    "nombreComercial": "Almacén Ejemplo",
+    "codigoSucursal": 1,
+    "domicilioFiscal": "Calle Ejemplo 1234",
+    "ciudad": "Montevideo",
+    "departamento": "Montevideo"
+  },
+  "receptor": {
+    "tipoDocumento": "rut",
+    "pais": "UY",
+    "documento": "210000010014",
+    "razonSocial": "Cliente Ejemplo S.R.L.",
+    "direccion": "Avenida Inventada 567",
+    "ciudad": "Las Piedras",
+    "departamento": "Canelones"
+  },
+  "lineas": [
+    { "nombre": "Desarrollo de software", "descripcion": "Horas de diciembre 2026", "cantidad": 12.5, "unidad": "hr", "precioUnitario": 1850, "iva": "basica" },
+    { "nombre": "Curso de capacitación", "cantidad": 1, "unidad": "N/A", "precioUnitario": 4500, "iva": "exento" },
+    { "nombre": "Libro técnico", "cantidad": 2, "unidad": "N/A", "precioUnitario": 990, "iva": "minima", "descuentoPorcentaje": 10 }
+  ],
+  "totalEsperado": 34672.70
+}
