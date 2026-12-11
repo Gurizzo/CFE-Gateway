@@ -1,0 +1,30 @@
+{
+  "tipoCfe": 111,
+  "fecha": "2026-12-10",
+  "formaPago": "contado",
+  "moneda": "USD",
+  "tipoCambio": 40.125,
+  "preciosIncluyenIva": false,
+  "emisor": {
+    "rut": "210000000019",
+    "razonSocial": "Empresa Ejemplo S.A.",
+    "nombreComercial": "Almacén Ejemplo",
+    "codigoSucursal": 1,
+    "domicilioFiscal": "Calle Ejemplo 1234",
+    "ciudad": "Montevideo",
+    "departamento": "Montevideo"
+  },
+  "receptor": {
+    "tipoDocumento": "rut",
+    "pais": "UY",
+    "documento": "210000030015",
+    "razonSocial": "Comercio de Prueba Ltda.",
+    "direccion": "Camino Ficticio 89",
+    "ciudad": "Maldonado",
+    "departamento": "Maldonado"
+  },
+  "lineas": [
+    { "nombre": "Licencia anual de soporte", "cantidad": 1, "unidad": "N/A", "precioUnitario": 1200, "iva": "basica", "descuentoPorcentaje": 15 },
+    { "nombre": "Instalación en sitio", "cantidad": 3, "unidad": "hr", "precioUnitario": 55.5, "iva": "basica" }
+  ]
+}

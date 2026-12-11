@@ -1,0 +1,25 @@
+{
+  "tipoCfe": 101,
+  "fecha": "2026-12-11",
+  "formaPago": "contado",
+  "moneda": "UYU",
+  "preciosIncluyenIva": true,
+  "emisor": {
+    "rut": "210000000019",
+    "razonSocial": "Empresa Ejemplo S.A.",
+    "nombreComercial": "Almacén Ejemplo",
+    "codigoSucursal": 1,
+    "domicilioFiscal": "Calle Ejemplo 1234",
+    "ciudad": "Montevideo",
+    "departamento": "Montevideo"
+  },
+  "receptor": {
+    "tipoDocumento": "ci",
+    "pais": "UY",
+    "documento": "12345672",
+    "razonSocial": "Persona Ejemplo"
+  },
+  "lineas": [
+    { "nombre": "Heladera de ejemplo", "cantidad": 1, "unidad": "N/A", "precioUnitario": 32990, "iva": "basica" }
+  ]
+}

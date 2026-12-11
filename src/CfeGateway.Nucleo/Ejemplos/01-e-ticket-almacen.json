@@ -1,0 +1,21 @@
+{
+  "tipoCfe": 101,
+  "fecha": "2026-11-28",
+  "formaPago": "contado",
+  "moneda": "UYU",
+  "preciosIncluyenIva": true,
+  "emisor": {
+    "rut": "210000000019",
+    "razonSocial": "Empresa Ejemplo S.A.",
+    "nombreComercial": "Almacén Ejemplo",
+    "codigoSucursal": 1,
+    "domicilioFiscal": "Calle Ejemplo 1234",
+    "ciudad": "Montevideo",
+    "departamento": "Montevideo"
+  },
+  "lineas": [
+    { "nombre": "Café en grano 500 g", "cantidad": 2, "unidad": "N/A", "precioUnitario": 389.90, "iva": "basica" },
+    { "nombre": "Pan flauta", "cantidad": 3, "unidad": "N/A", "precioUnitario": 45, "iva": "minima" },
+    { "nombre": "Yerba mate 1 kg", "cantidad": 1, "unidad": "N/A", "precioUnitario": 279, "iva": "basica" }
+  ]
+}

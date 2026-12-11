@@ -1,0 +1,24 @@
+{
+  "tipoCfe": 111,
+  "fecha": "2026-12-11",
+  "formaPago": "contado",
+  "moneda": "UYU",
+  "emisor": {
+    "rut": "210000000019",
+    "razonSocial": "Empresa Ejemplo S.A.",
+    "nombreComercial": "Almacén Ejemplo",
+    "codigoSucursal": 1,
+    "domicilioFiscal": "Calle Ejemplo 1234",
+    "ciudad": "Montevideo",
+    "departamento": "Montevideo"
+  },
+  "receptor": {
+    "tipoDocumento": "rut",
+    "pais": "UY",
+    "documento": "210000010015",
+    "razonSocial": "Cliente Con RUT Mal Escrito S.A."
+  },
+  "lineas": [
+    { "nombre": "Servicio de ejemplo", "cantidad": 1, "unidad": "N/A", "precioUnitario": 1000, "iva": "basica" }
+  ]
+}
