@@ -8,6 +8,28 @@ using Microsoft.OpenApi;
 // Tildes bien en la consola. Como servicio de Windows no hay consola: se ignora.
 try { Console.OutputEncoding = System.Text.Encoding.UTF8; }
 catch (IOException) { }
+// CfeGateway.Servicio.exe nuevo-cliente <nombre> [--Gateway:ArchivoConfiguracion=…]: crea un cliente de la API
+// con una clave al azar. En la configuración queda solo el hash; la clave se muestra esta única vez.
+if (args is ["nuevo-cliente", ..])
+{
+    var opcionesCliente = new ConfigurationBuilder().AddCommandLine(args.Skip(2).ToArray()).Build();
+    var archivo = ServicioGateway.RutaDelArchivo(opcionesCliente);
+    try
+    {
+        var nombre = args.Length > 1 ? args[1] : "";
+        var clave = ServicioGateway.CrearCliente(archivo, nombre);
+        Console.WriteLine($"Cliente «{nombre}» creado en {archivo}.");
+        Console.WriteLine("Clave (se muestra SOLO esta vez; guardala ahora, en la configuración queda únicamente su hash):");
+        Console.WriteLine(clave);
+        return 0;
+    }
+    catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException)
+    {
+        Console.Error.WriteLine($"No se pudo crear el cliente: {ex.Message}");
+        return 1;
+    }
+}
+
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
     Args = args,
@@ -26,8 +48,9 @@ builder.Services.AddOptions<KestrelServerOptions>()
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(opciones =>
     opciones.SerializerOptions.DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull);
-builder.Services.AddOpenApi(opciones => opciones.AddDocumentTransformer((documento, _, _) =>
+builder.Services.AddOpenApi(opciones => opciones.AddDocumentTransformer((documento, contexto, _) =>
 {
+    var servicio = contexto.ApplicationServices.GetRequiredService<ServicioGateway>();
     documento.Info = new OpenApiInfo
     {
         Title = "CFE-Gateway",
@@ -42,7 +65,10 @@ builder.Services.AddOpenApi(opciones => opciones.AddDocumentTransformer((documen
         Type = SecuritySchemeType.ApiKey,
         In = ParameterLocation.Header,
         Name = ApiGateway.CabeceraClave,
-        Description = $"Clave del cliente. En la demo: {ClienteApi.ClaveDemo} (pública, solo para probar).",
+        // La clave de demo solo se muestra si el cliente de demo está habilitado (API solo en esta PC).
+        Description = servicio.DemoHabilitado
+            ? $"Clave del cliente. En la demo: {ClienteApi.ClaveDemo} (pública, solo para probar)."
+            : "Clave del cliente.",
     };
     documento.Security = [new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference("ClaveApi", documento)] = [] }];
     return Task.CompletedTask;
@@ -51,15 +77,19 @@ builder.Services.AddOpenApi(opciones => opciones.AddDocumentTransformer((documen
 var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
-app.MapOpenApi();
-app.UseSwaggerUI(opciones =>
+// Swagger y el documento OpenAPI solo si la API escucha únicamente en esta PC.
+static bool SoloLocal(HttpContext contexto) => contexto.RequestServices.GetRequiredService<ServicioGateway>().ApiSoloLocal;
+app.UseWhen(SoloLocal, rama => rama.UseSwaggerUI(opciones =>
 {
     opciones.SwaggerEndpoint("/openapi/v1.json", "CFE-Gateway v1");
     opciones.RoutePrefix = "swagger";
     opciones.DocumentTitle = "CFE-Gateway – API";
-});
+}));
+app.MapOpenApi().AddEndpointFilter(async (contexto, siguiente) =>
+    SoloLocal(contexto.HttpContext) ? await siguiente(contexto) : Results.NotFound());
 ApiGateway.Mapear(app);
 app.Run();
+return 0;
 
 /// <summary>Para las pruebas de integración (WebApplicationFactory).</summary>
 public partial class Program;

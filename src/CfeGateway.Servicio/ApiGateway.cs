@@ -159,7 +159,7 @@ public static class ApiGateway
             : Results.File(ruta, tipo, $"{solicitud.IdCfe ?? id}{(clave == "acuse" ? ".acuse.xml" : "." + clave)}");
     }
 
-    private static async Task<IResult> ValidarAsync(HttpContext contexto, ServicioGateway servicio, CancellationToken token)
+    private static async Task<IResult> ValidarAsync(HttpContext contexto, ServicioGateway servicio, ILogger<ServicioGateway> registro, CancellationToken token)
     {
         var contenido = await LeerCuerpoAsync(contexto.Request, servicio.Configuracion.TamanioMaximoEntrada, token);
         if (contenido is null)
@@ -171,7 +171,9 @@ public static class ApiGateway
         }
         catch (FileNotFoundException ex)
         {
-            return Results.Problem(ex.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
+            // La ruta queda solo en el registro del servicio: no se le muestra al cliente.
+            registro.LogWarning("POST /validar sin XSD: {Motivo}", ex.Message);
+            return Results.Problem("Faltan los XSD de DGI en el servidor.", statusCode: StatusCodes.Status503ServiceUnavailable);
         }
     }
 
@@ -245,7 +247,7 @@ public static class ApiGateway
     {
         var http = contexto.HttpContext;
         var servicio = http.RequestServices.GetRequiredService<ServicioGateway>();
-        var cliente = BuscarCliente(http.Request.Headers[CabeceraClave].ToString(), servicio.Configuracion.Clientes);
+        var cliente = BuscarCliente(http.Request.Headers[CabeceraClave].ToString(), servicio.Configuracion.Clientes, admitirDemo: servicio.ApiSoloLocal);
         if (cliente is null)
         {
             http.Response.Headers.WWWAuthenticate = $"ApiKey header=\"{CabeceraClave}\"";
@@ -255,7 +257,8 @@ public static class ApiGateway
         return await siguiente(contexto);
     }
 
-    public static ClienteApi? BuscarCliente(string clave, IEnumerable<ClienteApi> clientes)
+    /// <param name="admitirDemo">false cuando la API escucha fuera de esta PC: la clave de demo es pública.</param>
+    public static ClienteApi? BuscarCliente(string clave, IEnumerable<ClienteApi> clientes, bool admitirDemo = true)
     {
         if (string.IsNullOrEmpty(clave))
             return null;
@@ -264,9 +267,12 @@ public static class ApiGateway
         // Se comparan todas, en tiempo constante, para no dar pistas por el tiempo de respuesta.
         foreach (var cliente in clientes)
         {
-            if (cliente.Clave.Length == 0)
+            if (cliente.ClaveHash.Length != 64 || (cliente.EsDemo && !admitirDemo))
                 continue;
-            if (CryptographicOperations.FixedTimeEquals(recibida, SHA256.HashData(Encoding.UTF8.GetBytes(cliente.Clave))))
+            byte[] guardada;
+            try { guardada = Convert.FromHexString(cliente.ClaveHash); }
+            catch (FormatException) { continue; }
+            if (CryptographicOperations.FixedTimeEquals(recibida, guardada))
                 encontrado ??= cliente;
         }
         return encontrado;
