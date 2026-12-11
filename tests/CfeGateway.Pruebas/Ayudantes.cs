@@ -89,7 +89,7 @@ public static class Datos
         Receptor = new()
         {
             TipoDocumento = "rut",
-            Documento = "210000010014",
+            Documento = "200000000011",
             RazonSocial = "Cliente Ejemplo S.R.L.",
             Direccion = "Avenida Inventada 567",
             Ciudad = "Las Piedras",

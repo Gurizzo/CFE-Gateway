@@ -367,8 +367,13 @@ public class PruebasClientesYConfiguracion
     [Fact]
     public void LaCarpetaDeConfiguracionNoHeredaPermisosDeUsuarios()
     {
-        if (!OperatingSystem.IsWindows())
-            return;
+        if (OperatingSystem.IsWindows())
+            RevisarPermisos();
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void RevisarPermisos()
+    {
         using var carpeta = new CarpetaTemporal();
         var protegida = Path.Combine(carpeta.Ruta, "datos-app");
         new ConfiguracionPipeline().Guardar(Path.Combine(protegida, "configuracion.json"));
@@ -384,6 +389,7 @@ public class PruebasClientesYConfiguracion
         var reglas = acl.GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier))
             .Cast<System.Security.AccessControl.FileSystemAccessRule>().ToList();
         Assert.NotEmpty(reglas);
-        Assert.All(reglas, r => Assert.Contains(r.IdentityReference.Value, permitidos));
+        foreach (var regla in reglas)
+            Assert.Contains(regla.IdentityReference.Value, permitidos);
     }
 }

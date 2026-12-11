@@ -10,7 +10,9 @@ Servicio intermedio de **facturación electrónica de Uruguay** (CFE), siguiendo
 
 **Descarga:** [CFE-Gateway-v1.0.0-win-x64.zip](https://github.com/Gurizzo/CFE-Gateway/releases/latest/download/CFE-Gateway-v1.0.0-win-x64.zip) (Windows 10/11 de 64 bits, no hace falta instalar .NET). Descomprimilo, abrí `CfeGateway.Consola.exe`, tocá **Iniciar servicio** y después **Modo demo**. La primera vez el servicio descarga los XSD oficiales del portal de e-Factura de DGI. Para instalarlo como servicio de Windows, ver [INSTALAR.md](INSTALAR.md).
 
-Todos los datos de ejemplo son inventados: *Empresa Ejemplo S.A.*, RUT 210000000019, *Calle Ejemplo 1234*.
+Todos los datos de ejemplo son inventados: *Empresa Ejemplo S.A.*, *Calle Ejemplo 1234*, y RUT y cédulas con numeración en cero (RUT 210000000019, 200000000011 y 180000000013, CI 0.000.000-0) que tienen dígito verificador correcto para pasar las validaciones pero no corresponden a nadie.
+
+**Es una simulación: no cargues datos personales reales** (nombres, cédulas, direcciones de clientes), porque quedan guardados en los XML, PDF y registros sin las protecciones que exige la Ley 18.331 de protección de datos personales. El QR del PDF apunta a la consulta pública de DGI, pero **DGI no va a encontrar el comprobante**: nunca se le envió y el CAE es inventado.
 
 ## Cómo funciona
 
@@ -134,7 +136,7 @@ Tipos soportados: **e-Ticket (101)** y **e-Factura (111)**, con IVA tasa básica
 
 ## API
 
-El servicio escucha en `http://localhost:5080` y publica la documentación interactiva en `/swagger` (OpenAPI en `/openapi/v1.json`). Cada cliente se identifica con su clave en la cabecera `X-Api-Key`; las claves van en la configuración del servidor, nunca en el repositorio. La configuración inicial trae un cliente de demo con la clave **pública** de ejemplo `demo-clave-de-ejemplo-NO-USAR-EN-PRODUCCION`.
+El servicio escucha en `http://localhost:5080` y publica la documentación interactiva en `/swagger` (OpenAPI en `/openapi/v1.json`). Cada cliente se identifica con su clave en la cabecera `X-Api-Key`; las claves van en la configuración del servidor, nunca en el repositorio. La configuración inicial trae un cliente de demo con la clave **pública** de ejemplo `demo-clave-de-ejemplo-NO-USAR-EN-PRODUCCION`, que solo se acepta mientras la API escuche únicamente en esta PC.
 
 | Método | Ruta | Qué hace |
 |---|---|---|
@@ -172,7 +174,7 @@ La administración (`/admin/…`) solo responde a pedidos desde la misma PC con 
   "receptor": {
     "tipoDocumento": "rut",
     "pais": "UY",
-    "documento": "210000010014",
+    "documento": "200000000011",
     "razonSocial": "Cliente Ejemplo S.R.L.",
     "direccion": "Avenida Inventada 567",
     "ciudad": "Las Piedras",
@@ -201,7 +203,9 @@ DGI no publica una licencia que permita redistribuir sus XSD, así que **no est�
 `%ProgramData%\CFE-Gateway\configuracion.json`, compartida por el servicio y la consola (se crea la primera vez). Otra ubicación: variable `CFE_GATEWAY_CONFIGURACION` o `--Gateway:ArchivoConfiguracion=<ruta>`.
 
 - `carpetaRaiz` y los nombres de cada carpeta (`carpetaEntrada`, `carpetaValidacion`, `carpetaErrores`, `carpetaArchivo`, `carpetaEstado`…), `carpetaXsd`.
-- `urlApi` (por defecto `http://localhost:5080`), `clientes` (nombre y clave de cada uno), `tamanioMaximoEntrada`.
+- `urlApi` (por defecto `http://localhost:5080`), `clientes` (nombre y hash SHA-256 de la clave de cada uno; se crean con `CfeGateway.Servicio.exe nuevo-cliente <nombre>`, que muestra la clave una sola vez), `tamanioMaximoEntrada`.
+- Si `urlApi` no es de esta PC, el cliente de demo se ignora y no se publican Swagger ni `/openapi`.
+- La carpeta de la configuración se crea solo para SYSTEM, Administradores y el usuario que la crea (ver [INSTALAR.md](INSTALAR.md)).
 - `constancias` (los CAE simulados), `resolucionDgi`, `sitioWebEmisor`, `montoHabitualMaximo`.
 
 En `estado/` quedan la numeración, el seguimiento de cada solicitud, el registro de envíos simulados y el certificado de prueba.

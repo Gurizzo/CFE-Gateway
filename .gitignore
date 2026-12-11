@@ -487,3 +487,11 @@ xsd-dgi/
 dist/
 *.zip
 *.pfx
+# Claves, certificados y configuración local: nunca al repositorio.
+*.p12
+*.pem
+*.key
+configuracion.json
+clave-admin.txt
+*.db
+*.sqlite
