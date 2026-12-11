@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Security.Cryptography.Xml;
 using System.Text.Json;
 using System.Xml;
 using System.Xml.Linq;
@@ -9,19 +12,49 @@ namespace CfeGateway.Pruebas;
 /// <summary>XML de prueba para la carpeta de validación y POST /validar.</summary>
 public static class XmlDePrueba
 {
+    /// <summary>Hace de certificado de prueba "de esta instalación" en las pruebas de validación.</summary>
+    public static readonly X509Certificate2 Certificado = CertificadoDePrueba.Crear();
+    public static string HuellaLocal => CertificadoDePrueba.Huella(Certificado);
+
     public static string SinFirma()
     {
         var (doc, _) = GeneradorXmlCfe.Generar(Datos.EFactura(), Datos.Constancia(111), 1, Datos.Momento);
         return doc.Declaration + doc.ToString(SaveOptions.DisableFormatting);
     }
 
-    public static string Firmado()
+    public static string Firmado() => FirmadoCon(Certificado);
+
+    public static string FirmadoCon(X509Certificate2 certificado)
     {
         var xml = new XmlDocument { PreserveWhitespace = true };
         xml.LoadXml(SinFirma());
-        using var certificado = CertificadoDePrueba.Crear();
         FirmadorCfe.Firmar(xml, certificado, Datos.Momento);
         return xml.OuterXml;
+    }
+
+    /// <summary>
+    /// Firma envuelta (signature wrapping): una firma criptográficamente correcta, pero que solo cubre un
+    /// ds:Object con Id; el comprobante queda sin proteger y se puede cambiar.
+    /// </summary>
+    public static string FirmaEnvuelta()
+    {
+        var xml = new XmlDocument { PreserveWhitespace = true };
+        xml.LoadXml(SinFirma());
+        var firmado = new SignedXml(xml) { SigningKey = Certificado.GetRSAPrivateKey() };
+        firmado.SignedInfo!.CanonicalizationMethod = SignedXml.XmlDsigC14NTransformUrl;
+        firmado.SignedInfo.SignatureMethod = SignedXml.XmlDsigRSASHA256Url;
+        var contenido = new XmlDocument();
+        contenido.LoadXml("<Inocente xmlns=\"urn:ejemplo\">nada</Inocente>");
+        firmado.AddObject(new DataObject { Id = "datos", Data = contenido.ChildNodes });
+        var referencia = new Reference("#datos") { DigestMethod = SignedXml.XmlDsigSHA256Url };
+        referencia.AddTransform(new XmlDsigC14NTransform());
+        firmado.AddReference(referencia);
+        firmado.KeyInfo = new KeyInfo();
+        firmado.KeyInfo.AddClause(new KeyInfoX509Data(Certificado));
+        firmado.ComputeSignature();
+        xml.DocumentElement!.AppendChild(xml.ImportNode(firmado.GetXml(), deep: true));
+        // Después de "firmar", se cambia el monto: la firma envuelta no lo cubre.
+        return System.Text.RegularExpressions.Regex.Replace(xml.OuterXml, "<MntPagar>[^<]+</MntPagar>", "<MntPagar>1.00</MntPagar>");
     }
 
     /// <summary>Firmado y después tocado: cambia el monto a pagar.</summary>
@@ -41,8 +74,7 @@ public static class XmlDePrueba
         doc.Descendants(ns + "DomFiscal").First().Value = new string('X', 90);
         var xml = new XmlDocument { PreserveWhitespace = true };
         xml.LoadXml(doc.Declaration + doc.ToString(SaveOptions.DisableFormatting));
-        using var certificado = CertificadoDePrueba.Crear();
-        FirmadorCfe.Firmar(xml, certificado, Datos.Momento);
+        FirmadorCfe.Firmar(xml, Certificado, Datos.Momento);
         return xml.OuterXml;
     }
 }
@@ -52,7 +84,7 @@ public class PruebasInformeDeValidacion
     private static InformeDeValidacion Validar(string xml)
     {
         using var flujo = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml));
-        return ValidadorDeXml.Validar(flujo, "prueba.xml", EsquemasDgi.Cargar(EsquemasDePrueba.Carpeta), Datos.Momento);
+        return ValidadorDeXml.Validar(flujo, "prueba.xml", EsquemasDgi.Cargar(EsquemasDePrueba.Carpeta), Datos.Momento, XmlDePrueba.HuellaLocal);
     }
 
     [Fact]
@@ -70,6 +102,55 @@ public class PruebasInformeDeValidacion
         Assert.Equal(111, informe.Comprobante!.Tipo);
         Assert.Equal(6, informe.Comprobante.CodigoSeguridad!.Length);
         Assert.StartsWith("VÁLIDO", informe.Conclusion);
+    }
+
+    [Fact]
+    public void FirmaEnvueltaSeRechazaPorFormatoNoAdmitido()
+    {
+        var xml = XmlDePrueba.FirmaEnvuelta();
+        var documento = new XmlDocument { PreserveWhitespace = true };
+        documento.LoadXml(xml);
+        Assert.NotNull(FirmadorCfe.RevisarFormaDeFirma(documento));
+        Assert.False(FirmadorCfe.Verificar(documento, out _));
+
+        var informe = Validar(xml);
+        Assert.True(informe.Firma.Presente);
+        Assert.False(informe.Firma.Valida);
+        Assert.True(informe.Firma.FormatoNoAdmitido);
+        Assert.False(informe.EsValido);
+        Assert.Contains("formato no admitido", informe.Conclusion);
+    }
+
+    [Fact]
+    public void FirmaQueNoEsElUltimoElementoSeRechaza()
+    {
+        var documento = new XmlDocument { PreserveWhitespace = true };
+        documento.LoadXml(XmlDePrueba.Firmado());
+        documento.DocumentElement!.AppendChild(documento.CreateElement("Extra", documento.DocumentElement.NamespaceURI));
+        Assert.Contains("último", FirmadorCfe.RevisarFormaDeFirma(documento));
+    }
+
+    [Fact]
+    public void LaFirmaDelGatewayTieneLaFormaAdmitida()
+    {
+        var documento = new XmlDocument { PreserveWhitespace = true };
+        documento.LoadXml(XmlDePrueba.Firmado());
+        Assert.Null(FirmadorCfe.RevisarFormaDeFirma(documento));
+    }
+
+    [Fact]
+    public void UnCertificadoAjenoConElMismoSubjectNoPasaPorDePrueba()
+    {
+        using var rsa = RSA.Create(2048);
+        var pedido = new CertificateRequest(CertificadoDePrueba.Sujeto, rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using var ajeno = pedido.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
+
+        var informe = Validar(XmlDePrueba.FirmadoCon(ajeno));
+        Assert.True(informe.Firma.Valida);
+        Assert.Equal(CertificadoDePrueba.Sujeto, informe.Firma.Certificado!.Sujeto);
+        Assert.False(informe.Firma.Certificado.EsCertificadoDePrueba);
+        Assert.True(informe.Firma.Certificado.SujetoDiceSerDePrueba);
+        Assert.Contains("NO es el certificado de este gateway", informe.ComoTexto());
     }
 
     [Fact]
