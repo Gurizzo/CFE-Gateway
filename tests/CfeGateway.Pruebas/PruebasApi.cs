@@ -17,17 +17,24 @@ namespace CfeGateway.Pruebas;
 /// Levanta el servicio completo en memoria (API + vigilante de carpetas) con una configuración temporal.
 /// Las peticiones con la cabecera X-Prueba-Local se tratan como hechas desde la misma PC (para /admin).
 /// </summary>
-public sealed class FabricaGateway : WebApplicationFactory<Program>
+public class FabricaGateway : WebApplicationFactory<Program>
 {
     public const string ClaveDemo = ClienteApi.ClaveDemo;
     public const string ClaveOtro = "clave-de-otro-cliente-de-prueba-0001";
 
     private readonly CarpetaTemporal carpeta = new();
 
-    public FabricaGateway()
+    public FabricaGateway() : this(null)
+    {
+    }
+
+    /// <param name="urlApi">Dirección de la API en la configuración (null: la de por defecto, en esta PC).</param>
+    protected FabricaGateway(string? urlApi)
     {
         Configuracion = carpeta.Configuracion();
-        Configuracion.Clientes = [ClienteApi.Demo(), new ClienteApi { Nombre = "otro", Clave = ClaveOtro }];
+        if (urlApi is not null)
+            Configuracion.UrlApi = urlApi;
+        Configuracion.Clientes = [ClienteApi.Demo(), new ClienteApi { Nombre = "otro", ClaveHash = ClienteApi.Hash(ClaveOtro) }];
         Configuracion.TamanioMaximoEntrada = 200_000;
         ArchivoConfiguracion = Path.Combine(carpeta.Ruta, "configuracion.json");
         Configuracion.Guardar(ArchivoConfiguracion);
@@ -115,11 +122,13 @@ public class PruebasApi(FabricaGateway fabrica) : IClassFixture<FabricaGateway>
     [Fact]
     public void BuscarCliente_ComparaLaClaveExacta()
     {
-        var clientes = fabrica.Configuracion.Clientes.Append(new ClienteApi { Nombre = "sin-clave", Clave = "" }).ToList();
+        var clientes = fabrica.Configuracion.Clientes.Append(new ClienteApi { Nombre = "sin-clave", ClaveHash = "" }).ToList();
         Assert.Equal("demo", ApiGateway.BuscarCliente(ClienteApi.ClaveDemo, clientes)?.Nombre);
         Assert.Equal("otro", ApiGateway.BuscarCliente(FabricaGateway.ClaveOtro, clientes)?.Nombre);
         Assert.Null(ApiGateway.BuscarCliente("", clientes));
         Assert.Null(ApiGateway.BuscarCliente(ClienteApi.ClaveDemo + " ", clientes));
+        Assert.Null(ApiGateway.BuscarCliente(ClienteApi.ClaveDemo, clientes, admitirDemo: false));
+        Assert.Equal("otro", ApiGateway.BuscarCliente(FabricaGateway.ClaveOtro, clientes, admitirDemo: false)?.Nombre);
     }
 
     [Fact]
@@ -291,7 +300,96 @@ public class PruebasApi(FabricaGateway fabrica) : IClassFixture<FabricaGateway>
         Assert.Contains("\"/validar\"", documento);
         Assert.Contains("X-Api-Key", documento);
         Assert.DoesNotContain("/admin", documento);
+        Assert.Contains(ClienteApi.ClaveDemo, documento); // API solo local y con demo: se documenta la clave de prueba
         var swagger = await fabrica.Cliente(clave: null).GetAsync("/swagger/index.html");
         Assert.Equal(HttpStatusCode.OK, swagger.StatusCode);
+    }
+}
+
+/// <summary>El mismo servicio, pero con la API escuchando en todas las interfaces (fuera de esta PC).</summary>
+public sealed class FabricaGatewayPublica() : FabricaGateway("http://0.0.0.0:5080");
+
+public class PruebasApiPublica(FabricaGatewayPublica fabrica) : IClassFixture<FabricaGatewayPublica>
+{
+    [Fact]
+    public async Task FueraDeEstaPcSeIgnoraElClienteDeDemo()
+    {
+        Assert.Equal(HttpStatusCode.Unauthorized, (await fabrica.Cliente(ClienteApi.ClaveDemo).GetAsync("/cfe/inexistente")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await fabrica.Cliente(FabricaGateway.ClaveOtro).GetAsync("/cfe/inexistente")).StatusCode);
+    }
+
+    [Fact]
+    public async Task FueraDeEstaPcNoHaySwaggerNiOpenApi()
+    {
+        var cliente = fabrica.Cliente(clave: null);
+        Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync("/swagger/index.html")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync("/openapi/v1.json")).StatusCode);
+    }
+}
+
+public class PruebasClientesYConfiguracion
+{
+    [Theory]
+    [InlineData("http://localhost:5080", true)]
+    [InlineData("http://127.0.0.1:5080", true)]
+    [InlineData("http://[::1]:5080", true)]
+    [InlineData("http://localhost:5080;http://127.0.0.1:5081", true)]
+    [InlineData("http://0.0.0.0:5080", false)]
+    [InlineData("http://+:5080", false)]
+    [InlineData("http://*:5080", false)]
+    [InlineData("http://servidor-ejemplo:5080", false)]
+    [InlineData("http://localhost:5080;http://0.0.0.0:5081", false)]
+    [InlineData("", false)]
+    public void EsSoloLocalReconoceLoopback(string urls, bool esperado) =>
+        Assert.Equal(esperado, ConfiguracionPipeline.EsSoloLocal(urls));
+
+    [Fact]
+    public void LaClaveSeGuardaComoHashYLasViejasSeMigran()
+    {
+        using var carpeta = new CarpetaTemporal();
+        var archivo = Path.Combine(carpeta.Ruta, "config", "configuracion.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(archivo)!);
+        const string vieja = "clave-vieja-en-claro-de-prueba-0001";
+        File.WriteAllText(archivo, $$"""{"clientes":[{"nombre":"viejo","clave":"{{vieja}}"}]}""");
+
+        var datos = ConfiguracionPipeline.Cargar(archivo);
+        Assert.Equal(ClienteApi.Hash(vieja), datos.Clientes[0].ClaveHash);
+        Assert.DoesNotContain(vieja, File.ReadAllText(archivo));
+        Assert.Equal("viejo", ApiGateway.BuscarCliente(vieja, datos.Clientes)?.Nombre);
+
+        var nueva = ServicioGateway.CrearCliente(archivo, "nuevo");
+        Assert.StartsWith("cfe_", nueva);
+        Assert.DoesNotContain(nueva, File.ReadAllText(archivo));
+        Assert.Equal("nuevo", ApiGateway.BuscarCliente(nueva, ConfiguracionPipeline.Cargar(archivo).Clientes)?.Nombre);
+        Assert.Throws<InvalidOperationException>(() => ServicioGateway.CrearCliente(archivo, "NUEVO"));
+    }
+
+    [Fact]
+    public void LaCarpetaDeConfiguracionNoHeredaPermisosDeUsuarios()
+    {
+        if (OperatingSystem.IsWindows())
+            RevisarPermisos();
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void RevisarPermisos()
+    {
+        using var carpeta = new CarpetaTemporal();
+        var protegida = Path.Combine(carpeta.Ruta, "datos-app");
+        new ConfiguracionPipeline().Guardar(Path.Combine(protegida, "configuracion.json"));
+
+        var acl = System.IO.FileSystemAclExtensions.GetAccessControl(new DirectoryInfo(protegida));
+        Assert.True(acl.AreAccessRulesProtected);
+        var permitidos = new HashSet<string>
+        {
+            new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.LocalSystemSid, null).Value,
+            new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.BuiltinAdministratorsSid, null).Value,
+            System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value,
+        };
+        var reglas = acl.GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier))
+            .Cast<System.Security.AccessControl.FileSystemAccessRule>().ToList();
+        Assert.NotEmpty(reglas);
+        foreach (var regla in reglas)
+            Assert.Contains(regla.IdentityReference.Value, permitidos);
     }
 }

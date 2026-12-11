@@ -107,7 +107,8 @@ public sealed class Gateway : IDisposable
     }
 
     public InformeDeValidacion ValidarXml(Stream contenido, string nombre) =>
-        ValidadorDeXml.Validar(contenido, nombre, EsquemasDgi.Cargar(Configuracion.CarpetaXsd), reloj());
+        ValidadorDeXml.Validar(contenido, nombre, EsquemasDgi.Cargar(Configuracion.CarpetaXsd), reloj(),
+            CertificadoDePrueba.HuellaLocal(Configuracion.RutaEstado));
 
     /// <summary>Copia los comprobantes de ejemplo a la carpeta de entrada (canal "carpetas").</summary>
     public int CargarDemo()

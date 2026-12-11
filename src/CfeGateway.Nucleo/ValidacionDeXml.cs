@@ -11,9 +11,13 @@ namespace CfeGateway.Nucleo;
 
 public sealed record CertificadoInformado(
     string Sujeto, string Emisor, string NumeroSerie, string HuellaSha256,
-    DateTimeOffset ValidoDesde, DateTimeOffset ValidoHasta, bool Autofirmado, bool EsCertificadoDePrueba);
+    DateTimeOffset ValidoDesde, DateTimeOffset ValidoHasta, bool Autofirmado,
+    // Solo si la huella coincide con el certificado de prueba de este gateway.
+    bool EsCertificadoDePrueba,
+    // El Subject dice "de prueba": cualquiera puede poner ese texto, no prueba nada.
+    bool SujetoDiceSerDePrueba);
 
-public sealed record FirmaInformada(bool Presente, bool Valida, string Detalle, CertificadoInformado? Certificado);
+public sealed record FirmaInformada(bool Presente, bool Valida, string Detalle, CertificadoInformado? Certificado, bool FormatoNoAdmitido = false);
 
 public sealed record ComprobanteInformado(int Tipo, string Serie, int Numero, string RucEmisor, string? CodigoSeguridad);
 
@@ -30,7 +34,9 @@ public sealed record InformeDeValidacion(
     /// <summary>Válido = cumple el XSD y tiene una firma correcta.</summary>
     public bool EsValido => CumpleXsd && Firma.Valida;
 
-    public string Conclusion => (CumpleXsd, Firma.Presente, Firma.Valida) switch
+    public string Conclusion => Firma.FormatoNoAdmitido
+        ? $"NO VÁLIDO: firma con formato no admitido{(CumpleXsd ? "" : " y no cumple el XSD de DGI")}."
+        : (CumpleXsd, Firma.Presente, Firma.Valida) switch
     {
         (true, _, true) => "VÁLIDO: cumple el XSD de DGI y la firma es correcta.",
         (_, false, _) => CumpleXsd ? "NO VÁLIDO: no tiene firma." : "NO VÁLIDO: no cumple el XSD de DGI y no tiene firma.",
@@ -65,7 +71,9 @@ public sealed record InformeDeValidacion(
                 .AppendLine($"  Huella SHA-256: {cert.HuellaSha256}")
                 .AppendLine($"  Vigencia: {cert.ValidoDesde:dd/MM/yyyy} al {cert.ValidoHasta:dd/MM/yyyy}");
             if (cert.EsCertificadoDePrueba)
-                texto.AppendLine("  Es el certificado de PRUEBA del gateway: sin validez ante DGI.");
+                texto.AppendLine("  Es el certificado de PRUEBA de este gateway (la huella coincide): sin validez ante DGI.");
+            else if (cert.SujetoDiceSerDePrueba)
+                texto.AppendLine("  El Subject dice ser de prueba, pero NO es el certificado de este gateway (la huella no coincide).");
         }
         texto.AppendLine()
             .AppendLine("La firma se comprueba con el certificado que trae el propio XML; no se revisa la cadena de confianza.");
@@ -79,7 +87,8 @@ public sealed record InformeDeValidacion(
 /// </summary>
 public static class ValidadorDeXml
 {
-    public static InformeDeValidacion Validar(Stream contenido, string nombre, XmlSchemaSet esquemas, DateTimeOffset momento)
+    /// <param name="huellaDePrueba">Huella SHA-256 del certificado de prueba local (<see cref="CertificadoDePrueba.HuellaLocal"/>), si hay.</param>
+    public static InformeDeValidacion Validar(Stream contenido, string nombre, XmlSchemaSet esquemas, DateTimeOffset momento, string? huellaDePrueba = null)
     {
         XmlDocument documento;
         try
@@ -101,26 +110,28 @@ public static class ValidadorDeXml
 
         // Se valida el XSD completo: el CFE de DGI exige la firma.
         var xsd = ValidadorCfe.Validar(XDocument.Parse(documento.OuterXml, LoadOptions.SetLineInfo), esquemas, exigirFirma: true);
-        return new InformeDeValidacion(nombre, momento, true, xsd.EsValido, xsd.Errores, RevisarFirma(documento), LeerComprobante(documento));
+        return new InformeDeValidacion(nombre, momento, true, xsd.EsValido, xsd.Errores, RevisarFirma(documento, huellaDePrueba), LeerComprobante(documento));
     }
 
-    public static InformeDeValidacion ValidarArchivo(string ruta, XmlSchemaSet esquemas, DateTimeOffset momento)
+    public static InformeDeValidacion ValidarArchivo(string ruta, XmlSchemaSet esquemas, DateTimeOffset momento, string? huellaDePrueba = null)
     {
         using var flujo = File.OpenRead(ruta);
-        return Validar(flujo, Path.GetFileName(ruta), esquemas, momento);
+        return Validar(flujo, Path.GetFileName(ruta), esquemas, momento, huellaDePrueba);
     }
 
-    private static FirmaInformada RevisarFirma(XmlDocument documento)
+    private static FirmaInformada RevisarFirma(XmlDocument documento, string? huellaDePrueba)
     {
         var firmas = documento.GetElementsByTagName("Signature", FirmadorCfe.NsFirma).Count;
         if (firmas == 0)
             return new FirmaInformada(false, false, "El XML no tiene <ds:Signature>.", null);
         try
         {
-            var valida = FirmadorCfe.Verificar(documento, out var certificado);
+            var valida = FirmadorCfe.Verificar(documento, out var certificado, out var formatoNoAdmitido);
+            if (formatoNoAdmitido is not null)
+                return new FirmaInformada(true, false, $"Firma con formato no admitido: {formatoNoAdmitido}", null, FormatoNoAdmitido: true);
             using (certificado)
             {
-                var datos = certificado is null ? null : Describir(certificado);
+                var datos = certificado is null ? null : Describir(certificado, huellaDePrueba);
                 if (certificado is null)
                     return new FirmaInformada(true, false, "La firma no trae el certificado (KeyInfo/X509Data) o no está donde la pide DGI.", null);
                 return valida
@@ -134,11 +145,16 @@ public static class ValidadorDeXml
         }
     }
 
-    private static CertificadoInformado Describir(X509Certificate2 c) => new(
-        c.Subject, c.Issuer, c.SerialNumber, Convert.ToHexString(c.GetCertHash(HashAlgorithmName.SHA256)),
-        new DateTimeOffset(c.NotBefore), new DateTimeOffset(c.NotAfter),
-        c.SubjectName.RawData.AsSpan().SequenceEqual(c.IssuerName.RawData),
-        c.Subject == CertificadoDePrueba.Sujeto || c.Subject.Contains("CERTIFICADO DE PRUEBA", StringComparison.OrdinalIgnoreCase));
+    private static CertificadoInformado Describir(X509Certificate2 c, string? huellaDePrueba)
+    {
+        var huella = CertificadoDePrueba.Huella(c);
+        return new(
+            c.Subject, c.Issuer, c.SerialNumber, huella,
+            new DateTimeOffset(c.NotBefore), new DateTimeOffset(c.NotAfter),
+            c.SubjectName.RawData.AsSpan().SequenceEqual(c.IssuerName.RawData),
+            huellaDePrueba is not null && string.Equals(huella, huellaDePrueba, StringComparison.OrdinalIgnoreCase),
+            c.Subject.Contains("CERTIFICADO DE PRUEBA", StringComparison.OrdinalIgnoreCase));
+    }
 
     private static ComprobanteInformado? LeerComprobante(XmlDocument documento)
     {
@@ -243,7 +259,8 @@ public sealed class VigilanteDeValidacion : IDisposable
                 [$"El archivo supera el tamaño máximo ({configuracion.TamanioMaximoEntrada:N0} bytes)."],
                 new FirmaInformada(false, false, "No se revisó.", null), null);
         else
-            informe = ValidadorDeXml.ValidarArchivo(rutaXml, EsquemasDgi.Cargar(configuracion.CarpetaXsd), reloj());
+            informe = ValidadorDeXml.ValidarArchivo(rutaXml, EsquemasDgi.Cargar(configuracion.CarpetaXsd), reloj(),
+                CertificadoDePrueba.HuellaLocal(configuracion.RutaEstado));
         File.WriteAllText(RutaInformeTexto(rutaXml), informe.ComoTexto(), new UTF8Encoding(true));
         File.WriteAllText(RutaInformeJson(rutaXml), JsonSerializer.Serialize(informe, OpcionesInforme));
         return informe;

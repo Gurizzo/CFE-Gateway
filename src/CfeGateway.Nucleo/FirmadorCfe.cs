@@ -28,6 +28,25 @@ public static class CertificadoDePrueba
         return X509CertificateLoader.LoadPkcs12(pfx, null, X509KeyStorageFlags.EphemeralKeySet);
     }
 
+    /// <summary>Huella SHA-256 (hex) del certificado de prueba de esta instalación, o null si todavía no se creó.</summary>
+    public static string? HuellaLocal(string carpetaEstado)
+    {
+        var ruta = Path.Combine(carpetaEstado, NombreArchivo);
+        if (!File.Exists(ruta))
+            return null;
+        try
+        {
+            using var certificado = X509CertificateLoader.LoadPkcs12FromFile(ruta, null, X509KeyStorageFlags.EphemeralKeySet);
+            return Huella(certificado);
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+    }
+
+    public static string Huella(X509Certificate2 certificado) => Convert.ToHexString(certificado.GetCertHash(HashAlgorithmName.SHA256));
+
     public static X509Certificate2 Crear() =>
         X509CertificateLoader.LoadPkcs12(CrearPfx(), null, X509KeyStorageFlags.EphemeralKeySet);
 
@@ -94,17 +113,75 @@ public static class FirmadorCfe
     }
 
     /// <summary>Comprueba la firma con el certificado que trae el propio XML (no valida la cadena de confianza).</summary>
-    public static bool Verificar(XmlDocument documento, out X509Certificate2? certificado)
+    public static bool Verificar(XmlDocument documento, out X509Certificate2? certificado) =>
+        Verificar(documento, out certificado, out _);
+
+    /// <summary>
+    /// Igual que <see cref="Verificar(XmlDocument, out X509Certificate2?)"/>, pero antes exige la forma de firma de DGI
+    /// (ver <see cref="RevisarFormaDeFirma"/>). Si la forma no es la admitida, devuelve false y el motivo.
+    /// </summary>
+    public static bool Verificar(XmlDocument documento, out X509Certificate2? certificado, out string? formatoNoAdmitido)
     {
         certificado = null;
-        var firma = documento.DocumentElement?.ChildNodes.OfType<XmlElement>().FirstOrDefault(EsFirma);
-        if (firma is null)
+        formatoNoAdmitido = RevisarFormaDeFirma(documento);
+        if (formatoNoAdmitido is not null)
             return false;
+        var firma = (XmlElement)documento.DocumentElement!.ChildNodes.OfType<XmlElement>().Last();
         var firmado = new SignedXml(documento);
         firmado.LoadXml(firma);
         certificado = firmado.KeyInfo?.OfType<KeyInfoX509Data>().SelectMany(d => d.Certificates!.Cast<X509Certificate2>()).FirstOrDefault();
         return certificado is not null && firmado.CheckSignature(certificado, verifySignatureOnly: true);
     }
+
+    /// <summary>
+    /// Revisa que la firma tenga exactamente la forma que usa DGI, para que no se pueda "envolver" otra firma
+    /// (signature wrapping): una sola Signature, último hijo de la raíz; una sola Reference con URI="";
+    /// transformadas enveloped + C14N; C14N en SignedInfo; RSA-SHA256 y SHA-256; ningún ds:Object.
+    /// Devuelve null si está bien, o el motivo si no.
+    /// </summary>
+    public static string? RevisarFormaDeFirma(XmlDocument documento)
+    {
+        var raiz = documento.DocumentElement;
+        if (raiz is null)
+            return "El XML está vacío.";
+        var firmas = documento.GetElementsByTagName("Signature", NsFirma);
+        if (firmas.Count == 0)
+            return "El XML no tiene <Signature>.";
+        if (firmas.Count > 1)
+            return "Hay más de una <Signature>.";
+        var firma = (XmlElement)firmas[0]!;
+        if (firma.ParentNode != raiz || raiz.ChildNodes.OfType<XmlElement>().Last() != firma)
+            return "La <Signature> tiene que ser el último elemento de la raíz.";
+        if (firma.GetElementsByTagName("Object", NsFirma).Count > 0)
+            return "La firma trae <Object>, que DGI no usa.";
+
+        var signedInfo = Hijos(firma, "SignedInfo");
+        if (signedInfo.Count != 1)
+            return "La firma tiene que tener un solo <SignedInfo>.";
+        var info = signedInfo[0];
+        if (Algoritmo(Hijos(info, "CanonicalizationMethod")) != SignedXml.XmlDsigC14NTransformUrl)
+            return "La canonicalización de SignedInfo tiene que ser C14N.";
+        if (Algoritmo(Hijos(info, "SignatureMethod")) != SignedXml.XmlDsigRSASHA256Url)
+            return "El método de firma tiene que ser RSA-SHA256.";
+        var referencias = Hijos(info, "Reference");
+        if (referencias.Count != 1)
+            return "La firma tiene que tener una sola <Reference>.";
+        var referencia = referencias[0];
+        if (!referencia.HasAttribute("URI") || referencia.GetAttribute("URI") != "")
+            return "La <Reference> tiene que firmar el documento completo (URI=\"\").";
+        if (Algoritmo(Hijos(referencia, "DigestMethod")) != SignedXml.XmlDsigSHA256Url)
+            return "El resumen (DigestMethod) tiene que ser SHA-256.";
+        var transformadas = Hijos(referencia, "Transforms").SelectMany(t => Hijos(t, "Transform")).Select(t => t.GetAttribute("Algorithm")).ToList();
+        if (!transformadas.SequenceEqual([SignedXml.XmlDsigEnvelopedSignatureTransformUrl, SignedXml.XmlDsigC14NTransformUrl]))
+            return "Las transformadas tienen que ser exactamente enveloped + C14N.";
+        return null;
+    }
+
+    private static List<XmlElement> Hijos(XmlElement padre, string nombre) =>
+        padre.ChildNodes.OfType<XmlElement>().Where(e => e.LocalName == nombre && e.NamespaceURI == NsFirma).ToList();
+
+    private static string? Algoritmo(List<XmlElement> elementos) =>
+        elementos.Count == 1 ? elementos[0].GetAttribute("Algorithm") : null;
 
     /// <summary>DigestValue de la firma: es el "código de seguridad" (hash SHA-2) de la representación impresa.</summary>
     public static string? LeerDigest(XmlDocument documento)
