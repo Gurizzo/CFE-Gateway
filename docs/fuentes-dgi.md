@@ -15,9 +15,9 @@ Documentación oficial de la Dirección General Impositiva (DGI) de Uruguay sobr
 Los términos de uso del sitio de DGI (<https://www.gub.uy/direccion-general-impositiva/terminos-condiciones-uso>) dicen que la información del portal se considera de carácter público, pero **no dan una licencia explícita para redistribuir** los XSD ni los PDF. Por eso:
 
 - **No se incluyen** en el repositorio ni en el zip del Release.
-- La app los **descarga del portal oficial** con el botón «Descargar XSD de DGI» (o al usar el Modo demo por primera vez) y extrae solo los `.xsd` y `version.txt` en `%LOCALAPPDATA%\FacturadorCFE\xsd-dgi`.
+- El servicio los **descarga del portal oficial** al arrancar si faltan (o con el botón «Descargar XSD de DGI» de la consola) y extrae solo los `.xsd` y `version.txt` en `%ProgramData%\CFE-Gateway\xsd-dgi`.
 - También se pueden bajar a mano y copiar en esa carpeta (o la que diga `carpetaXsd` en la configuración).
-- Las pruebas hacen lo mismo en `xsd-dgi/` (carpeta ignorada por git), o usan la carpeta de la variable `FACTURADOR_CFE_XSD`.
+- Las pruebas hacen lo mismo en `xsd-dgi/` (carpeta ignorada por git), o usan la carpeta de la variable `CFE_GATEWAY_XSD`.
 
 `xmldsig-core-schema.xsd` y `xenc-schema.xsd`, que vienen dentro del zip de DGI, son del W3C.
 
@@ -28,7 +28,7 @@ Los términos de uso del sitio de DGI (<https://www.gub.uy/direccion-general-imp
 - **Precios con IVA incluido (`MntBruto = 1`).** El IVA se separa del bruto (bruto × tasa / (100 + tasa), redondeado a 2 decimales) y el neto es el resto. Así el total coincide con la suma de las líneas al centésimo y la relación IVA = neto × tasa se cumple con una diferencia de ±0,01.
 - **Redondeo.** Todos los montos a 2 decimales con redondeo comercial (0,005 sube).
 - **CAE.** En la realidad DGI lo otorga antes de emitir, por rango de números, y va dentro del CFE firmado (`CAEData`). Acá la constancia es inventada (número 90000000101 para e-Ticket y 90000000111 para e-Factura, serie A, del 1 al 9.999.999, vence el 31/12/2028) y la app numera dentro del rango.
-- **Acuse.** El envío simulado arma un acuse con los nombres de `ACKCFE_DGI.xsd` (`Caratula`, `ACKCFE_Det`, `Estado` AE/BE, `MotivosRechazoCF`), pero en un espacio de nombres propio (`urn:facturador-cfe:acuse-simulado`) y sin firma, para que no pueda confundirse con un acuse real.
+- **Acuse.** El envío simulado arma un acuse con los nombres de `ACKCFE_DGI.xsd` (`Caratula`, `ACKCFE_Det`, `Estado` AE/BE, `MotivosRechazoCF`), pero en un espacio de nombres propio (`urn:cfe-gateway:acuse-simulado`) y sin firma, para que no pueda confundirse con un acuse real.
 
 ## Pendiente
 

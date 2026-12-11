@@ -481,7 +481,7 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
-# Facturador CFE
+# CFE-Gateway
 # Esquemas XSD de DGI: no se redistribuyen, la app (y las pruebas) los descargan del sitio oficial.
 xsd-dgi/
 dist/
