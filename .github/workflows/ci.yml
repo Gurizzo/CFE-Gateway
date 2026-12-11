@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compilar-y-probar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # Los XSD de DGI no están en el repo (no tienen licencia de redistribución):
+      # las pruebas los bajan del portal de e-Factura la primera vez y acá se guardan en caché.
+      - name: Caché de los XSD de DGI
+        uses: actions/cache@v4
+        with:
+          path: xsd-dgi
+          key: xsd-dgi-1.44.2
+
+      - name: Restaurar
+        run: dotnet restore FacturadorCfe.slnx
+
+      - name: Compilar
+        run: dotnet build FacturadorCfe.slnx -c Release --no-restore
+
+      - name: Pruebas
+        run: dotnet test FacturadorCfe.slnx -c Release --no-build --logger "trx;LogFileName=pruebas.trx"
+
+      - name: Paquetes con vulnerabilidades conocidas
+        shell: pwsh
+        run: |
+          $salida = dotnet list FacturadorCfe.slnx package --vulnerable --include-transitive 2>&1
+          $salida
+          if ($salida -match '(?m)^\s*>\s') { Write-Error 'Hay paquetes con vulnerabilidades conocidas.' }
+
+      - name: Subir resultados de las pruebas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-pruebas
+          path: tests/**/TestResults/*.trx
+          if-no-files-found: ignore
