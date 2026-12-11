@@ -1,4 +1,8 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using CfeGateway.Nucleo.Modelo;
 
 namespace CfeGateway.Nucleo;
@@ -109,8 +113,44 @@ public sealed class ConfiguracionPipeline
     {
         if (!File.Exists(archivo))
             return new ConfiguracionPipeline();
-        return JsonSerializer.Deserialize<ConfiguracionPipeline>(File.ReadAllText(archivo), EntradaComprobante.OpcionesJson)
-               ?? new ConfiguracionPipeline();
+        var datos = JsonSerializer.Deserialize<ConfiguracionPipeline>(File.ReadAllText(archivo), EntradaComprobante.OpcionesJson)
+                    ?? new ConfiguracionPipeline();
+        // Configuraciones viejas con la clave en claro: se pasa a hash y se guarda.
+        var migradas = 0;
+        foreach (var cliente in datos.Clientes.Where(c => !string.IsNullOrEmpty(c.Clave)))
+        {
+            cliente.ClaveHash = ClienteApi.Hash(cliente.Clave!);
+            cliente.Clave = null;
+            migradas++;
+        }
+        if (migradas > 0)
+        {
+            try { datos.Guardar(archivo); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        return datos;
+    }
+
+    /// <summary>
+    /// true si todas las direcciones de <paramref name="urls"/> (separadas por ;) son de esta PC
+    /// (localhost, 127.0.0.1, ::1). "+", "*", 0.0.0.0 o un nombre de red cuentan como "fuera de esta PC".
+    /// </summary>
+    public static bool EsSoloLocal(string urls)
+    {
+        var partes = urls.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (partes.Length == 0)
+            return false;
+        foreach (var parte in partes)
+        {
+            var normalizada = parte.Replace("://+", "://comodin.invalid").Replace("://*", "://comodin.invalid");
+            if (!Uri.TryCreate(normalizada, UriKind.Absolute, out var uri))
+                return false;
+            var local = uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+                        || (IPAddress.TryParse(uri.Host.Trim('[', ']'), out var ip) && IPAddress.IsLoopback(ip));
+            if (!local)
+                return false;
+        }
+        return true;
     }
 
     /// <summary>
@@ -128,7 +168,7 @@ public sealed class ConfiguracionPipeline
 
     public void Guardar(string archivo)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(archivo)!);
+        CarpetaProtegida.Crear(Path.GetDirectoryName(Path.GetFullPath(archivo))!);
         File.WriteAllText(archivo, JsonSerializer.Serialize(this, EntradaComprobante.OpcionesJson));
     }
 }
@@ -140,10 +180,26 @@ public sealed class ClienteApi
     public const string ClaveDemo = "demo-clave-de-ejemplo-NO-USAR-EN-PRODUCCION";
 
     public string Nombre { get; set; } = "";
-    public string Clave { get; set; } = "";
+
+    /// <summary>SHA-256 (hex) de la clave. La clave en claro no se guarda: se muestra una sola vez al crear el cliente.</summary>
+    public string ClaveHash { get; set; } = "";
+
+    /// <summary>Solo para leer configuraciones viejas con la clave en claro; al cargar se pasa a <see cref="ClaveHash"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Clave { get; set; }
+
     public bool EsDemo { get; set; }
 
-    public static ClienteApi Demo() => new() { Nombre = "demo", Clave = ClaveDemo, EsDemo = true };
+    public static string Hash(string clave) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(clave)));
+
+    public static ClienteApi Demo() => new() { Nombre = "demo", ClaveHash = Hash(ClaveDemo), EsDemo = true };
+
+    /// <summary>Cliente nuevo con una clave al azar. Devuelve la clave en claro para mostrarla una sola vez.</summary>
+    public static (ClienteApi Cliente, string Clave) Nuevo(string nombre)
+    {
+        var clave = "cfe_" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+        return (new ClienteApi { Nombre = nombre, ClaveHash = Hash(clave) }, clave);
+    }
 }
 
 /// <summary>Hora oficial de Uruguay (America/Montevideo).</summary>

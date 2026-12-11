@@ -35,10 +35,22 @@ public sealed class ClienteDelServicio : IDisposable
 
     private async Task<T?> Enviar<T>(HttpMethod metodo, string ruta, object? cuerpo, CancellationToken token = default)
     {
-        if (!File.Exists(RutaClave))
+        string claveAdmin;
+        try
+        {
+            claveAdmin = (await File.ReadAllTextAsync(RutaClave, token)).Trim();
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
             throw new ServicioNoDisponibleException("El servicio todavía no se inició nunca con esta configuración (falta clave-admin.txt).");
+        }
+        catch (UnauthorizedAccessException)
+        {
+            throw new ServicioNoDisponibleException(
+                $"Tu usuario no tiene permiso para leer {RutaClave}. Abrí la consola como administrador o dale permiso a tu usuario (ver INSTALAR.md).");
+        }
         using var pedido = new HttpRequestMessage(metodo, ruta);
-        pedido.Headers.Add("X-Admin-Clave", (await File.ReadAllTextAsync(RutaClave, token)).Trim());
+        pedido.Headers.Add("X-Admin-Clave", claveAdmin);
         if (cuerpo is not null)
             pedido.Content = JsonContent.Create(cuerpo);
         HttpResponseMessage respuesta;

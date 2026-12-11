@@ -20,8 +20,40 @@ public sealed class ServicioGateway : IDisposable
         var datos = ConfiguracionPipeline.CargarOCrear(ArchivoConfiguracion);
         actual = new Gateway(datos);
         ClaveAdministracion = LeerOCrearClaveAdmin(Path.GetDirectoryName(ArchivoConfiguracion)!);
+        Urls = configuracion["urls"] is { Length: > 0 } urls ? urls : datos.UrlApi;
+        ApiSoloLocal = ConfiguracionPipeline.EsSoloLocal(Urls);
         if (datos.Clientes.Any(c => c.EsDemo))
-            registro.LogWarning("Está activo el cliente de DEMO con la clave de ejemplo pública. Sacalo de {Archivo} antes de usar el gateway con datos reales.", ArchivoConfiguracion);
+        {
+            if (ApiSoloLocal)
+                registro.LogWarning("Está activo el cliente de DEMO con la clave de ejemplo pública. Sacalo de {Archivo} antes de usar el gateway con datos reales.", ArchivoConfiguracion);
+            else
+                registro.LogWarning("La API escucha fuera de esta PC ({Urls}): se IGNORA el cliente de demo (su clave es pública) y se apagan Swagger y el documento OpenAPI.", Urls);
+        }
+        else if (!ApiSoloLocal)
+            registro.LogInformation("La API escucha fuera de esta PC ({Urls}): Swagger y el documento OpenAPI quedan apagados.", Urls);
+    }
+
+    /// <summary>Direcciones donde escucha la API (--urls o UrlApi de la configuración).</summary>
+    public string Urls { get; }
+
+    /// <summary>La API solo escucha en esta PC. Si no, el cliente de demo no entra y no se publica Swagger.</summary>
+    public bool ApiSoloLocal { get; }
+
+    /// <summary>El cliente de demo se acepta: hay uno en la configuración y la API es solo local.</summary>
+    public bool DemoHabilitado => ApiSoloLocal && Configuracion.Clientes.Any(c => c.EsDemo);
+
+    /// <summary>Crea un cliente con clave al azar y lo guarda (solo el hash). Devuelve la clave en claro.</summary>
+    public static string CrearCliente(string archivo, string nombre)
+    {
+        if (string.IsNullOrWhiteSpace(nombre))
+            throw new ArgumentException("Falta el nombre del cliente.");
+        var datos = ConfiguracionPipeline.CargarOCrear(archivo);
+        if (datos.Clientes.Any(c => c.Nombre.Equals(nombre, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException($"Ya existe un cliente llamado «{nombre}».");
+        var (cliente, clave) = ClienteApi.Nuevo(nombre.Trim());
+        datos.Clientes.Add(cliente);
+        datos.Guardar(archivo);
+        return clave;
     }
 
     /// <summary>Gateway:ArchivoConfiguracion (appsettings, línea de comandos) o el de por defecto.</summary>
@@ -70,7 +102,7 @@ public sealed class ServicioGateway : IDisposable
         var ruta = Path.Combine(carpeta, NombreArchivoClaveAdmin);
         if (File.Exists(ruta) && File.ReadAllText(ruta).Trim() is { Length: >= 32 } existente)
             return existente;
-        Directory.CreateDirectory(carpeta);
+        CarpetaProtegida.Crear(carpeta);
         var clave = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
         File.WriteAllText(ruta, clave);
         return clave;
