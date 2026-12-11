@@ -25,6 +25,7 @@ Servicio intermedio de facturación electrónica de Uruguay (CFE). Un cliente ma
 - `src/CfeGateway.Servicio` (ASP.NET Core): `Program.cs` (host, `UseWindowsService`, OpenAPI + Swagger UI), `ApiGateway.cs` (endpoints, clave por cliente, `/admin`), `ServicioGateway.cs` (dueño del Gateway, clave de administración, cambio de raíz; `TrabajadorGateway` arranca/detiene y baja los XSD si faltan).
 - `src/CfeGateway.Consola` (WPF + WPF-UI): `MainWindow`, `Vistas.cs`, `ClienteDelServicio.cs` (llama a `/admin` con `clave-admin.txt`). No procesa por su cuenta.
 - `tests/CfeGateway.Pruebas`: xUnit. `PruebasApi.cs` usa `WebApplicationFactory<Program>` (`FabricaGateway`, configuración temporal; la cabecera `X-Prueba-Local` simula una petición desde la misma PC).
+- README `## Cómo funciona`: tres diagramas Mermaid (flujo general, validación, secuencia de la API) que GitHub dibuja solo. Si cambian carpetas, endpoints o etapas, actualizarlos.
 - `docs/fuentes-dgi.md`: documentos de DGI usados (con versión) y decisiones. `INSTALAR.md`: instalación del servicio (va en el zip).
 
 ## Decisiones

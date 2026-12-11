@@ -12,20 +12,118 @@ Servicio intermedio de **facturación electrónica de Uruguay** (CFE), siguiendo
 
 Todos los datos de ejemplo son inventados: *Empresa Ejemplo S.A.*, RUT 210000000019, *Calle Ejemplo 1234*.
 
-## Cómo está armado
+## Cómo funciona
 
+Los diagramas usan los nombres reales de las carpetas y de los endpoints. Lo marcado en amarillo es **simulado**: no hay conexión con DGI.
+
+### Flujo general
+
+```mermaid
+flowchart LR
+    subgraph clientes["Sistemas del cliente"]
+        ventas["Sistema de ventas"]
+        otro["Programa que deja archivos"]
+        futuro["Planillas<br/>(futuro)"]
+    end
+
+    subgraph entradas["Entradas"]
+        api["API web<br/>POST /cfe<br/>(X-Api-Key)"]
+        carpeta["Carpeta<br/>1-entrada/"]
+        csv["Adaptadores CSV / Excel<br/>(preparados, sin implementar)"]
+    end
+
+    ventas --> api
+    otro --> carpeta
+    futuro -.-> csv
+
+    api --> adaptador["IAdaptadorDeEntrada<br/>(AdaptadorJson)"]
+    carpeta --> adaptador
+    csv -.-> adaptador
+
+    subgraph nucleo["Núcleo: CfeGateway.Nucleo"]
+        xml["1. Transformar a XML CFE<br/>(1-entrada → 2-validar)"]
+        xsd["2. Validar XSD de DGI<br/>(2-validar → 3-firmar)"]
+        firma["3. Firmar XMLDSig<br/>certificado de PRUEBA<br/>(3-firmar → 4-enviar)"]
+        dgi["4. Envío a DGI (simulado)<br/>acuse y CAE simulados<br/>(4-enviar → 5-pdf)"]
+        pdf["5. PDF con QR y CAE<br/>(5-pdf)"]
+        xml --> xsd --> firma --> dgi --> pdf
+    end
+
+    adaptador --> xml
+    pdf --> archivo["archivo/xml/AAAA/MM<br/>archivo/pdf/AAAA/MM<br/>archivo/acuses/AAAA/MM"]
+
+    xml -- "datos inválidos" --> errores["errores/<br/>archivo + .txt con el motivo"]
+    xsd -- "no cumple el XSD" --> errores
+    firma -- "firmado no cumple el XSD" --> errores
+    dgi -- "rechazo E02–E07" --> errores
+
+    consulta["GET /cfe/{id}<br/>estado, XML firmado,<br/>PDF y acuse"] -. "lee" .-> archivo
+    consola["Consola de administración<br/>(WPF, /admin solo esta PC)"] -. "estado, demo, pausa" .-> nucleo
+
+    classDef simulado fill:#fff3cd,stroke:#b8860b,color:#5c4400
+    classDef error fill:#fde2e1,stroke:#c62828,color:#7f1d1d
+    classDef futuroc fill:#f2f2f2,stroke:#999,stroke-dasharray:4 3,color:#555
+    class dgi simulado
+    class errores error
+    class csv,futuro futuroc
 ```
- Clientes                      CFE-Gateway (servicio de Windows o consola)
- ─────────                     ───────────────────────────────────────────────────────────
- Sistema de ventas ─ POST /cfe ─┐
-                                ├─► adaptador de entrada ─► 1-entrada ─► 2-validar ─► 3-firmar
- Otro programa ── 1-entrada ────┘   (JSON; CSV y Excel      (XML)        (XSD DGI)     (XMLDSig)
-                                     preparados)                                          │
- Quien quiera revisar un XML                                                              ▼
-   ── POST /validar o carpeta validar/ ─► informe (XSD + firma)     archivo/AAAA/MM ◄─ 5-pdf ◄─ 4-enviar
-                                                                    (xml, pdf, acuses)        (DGI simulada)
- Consola de administración (WPF) ── /admin (solo esta PC) ──► estado, demo, pausa, carpetas
+
+### Carpeta y API de validación
+
+```mermaid
+flowchart TD
+    entrada["XML dejado en validar/<br/>o enviado a POST /validar"] --> leer{"¿Es un XML bien formado?<br/>(sin DTD)"}
+    leer -- no --> malformado["No válido: no se pudo leer"]
+    leer -- sí --> xsd{"¿Cumple el XSD de DGI v1.44.2?"}
+    xsd -- sí --> xsdok["XSD: cumple"]
+    xsd -- no --> xsdmal["XSD: no cumple<br/>+ lista de errores con línea"]
+    xsdok --> tiene{"¿Tiene ds:Signature?"}
+    xsdmal --> tiene
+    tiene -- no --> sinfirma["Firma: no tiene"]
+    tiene -- sí --> valida{"¿La firma corresponde<br/>al contenido y al certificado incluido?"}
+    valida -- sí --> firmaok["Firma: válida<br/>+ certificado: sujeto, emisor,<br/>serie, huella SHA-256, vigencia"]
+    valida -- no --> firmamal["Firma: NO válida<br/>(se modificó después de firmar)"]
+    malformado --> informe
+    sinfirma --> informe
+    firmaok --> informe
+    firmamal --> informe
+    informe["Informe: nombre.xml.informe.txt y .informe.json<br/>(POST /validar lo devuelve en JSON)"]
+    informe --> nada["El XML queda donde estaba:<br/>no se procesa ni se archiva"]
+
+    classDef bien fill:#e3f4e4,stroke:#2e7d32,color:#1b4d1e
+    classDef mal fill:#fde2e1,stroke:#c62828,color:#7f1d1d
+    class xsdok,firmaok bien
+    class malformado,xsdmal,sinfirma,firmamal mal
 ```
+
+### Secuencia de la API
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Cliente as Sistema del cliente
+    participant API as API CFE-Gateway
+    participant Nucleo as Núcleo (carpetas 1 a 5)
+    participant DGI as DGI (simulado)
+
+    Cliente->>API: POST /cfe (JSON) + X-Api-Key
+    alt clave inválida, JSON mal armado, formato o tamaño
+        API-->>Cliente: 401 / 400 / 415 / 413
+    else comprobante recibido
+        API->>Nucleo: deja id.json en 1-entrada
+        Nucleo->>Nucleo: XML CFE → XSD de DGI → firma XMLDSig
+        Nucleo->>DGI: envío del CFE firmado
+        DGI-->>Nucleo: acuse y CAE SIMULADOS (aceptado o rechazo E0x)
+        Nucleo->>Nucleo: PDF con QR y archivo por año y mes
+        API-->>Cliente: 201 { id, estado, idCfe, enlaces } (o 202 si sigue en proceso)
+    end
+    Cliente->>API: GET /cfe/{id} + X-Api-Key
+    API-->>Cliente: estado, historial, XML firmado, acuse y PDF (base64)
+    Cliente->>API: GET /cfe/{id}/xml · /pdf · /acuse
+    API-->>Cliente: archivos (cada cliente ve solo los suyos)
+```
+
+## Cómo está armado
 
 - **Núcleo** (`CfeGateway.Nucleo`): el recorrido completo, sin interfaz.
 - **Entradas**: una interfaz común de adaptador (`IAdaptadorDeEntrada`) que convierte lo que manda el cliente al comprobante del gateway. Hoy está el de JSON; CSV y Excel tienen su lugar preparado. Los canales (API y carpetas) eligen el adaptador por `Content-Type` o por extensión.
