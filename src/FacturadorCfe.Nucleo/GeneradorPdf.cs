@@ -182,7 +182,7 @@ public static class GeneradorPdf
         var tabla = seccion.AddTable();
         tabla.Borders.Width = 0.5;
         tabla.Borders.Color = new Color(0xAA, 0xAA, 0xAA);
-        double[] proporciones = [0.08, 0.08, 0.40, 0.12, 0.08, 0.10, 0.14];
+        double[] proporciones = [0.07, 0.07, 0.39, 0.13, 0.08, 0.10, 0.16];
         foreach (var p in proporciones)
             tabla.AddColumn(ancho * p);
 
@@ -190,7 +190,7 @@ public static class GeneradorPdf
         titulo.HeadingFormat = true;
         titulo.Shading.Color = Fondo;
         titulo.Format.Font.Bold = true;
-        string[] titulos = ["Cant.", "Unidad", "Descripción", "Precio unit.", "Desc. %", "IVA", "Importe"];
+        string[] titulos = ["Cant.", "Unidad", "Descripción", "Precio unit.", "Desc.", "IVA", "Importe"];
         for (var i = 0; i < titulos.Length; i++)
             titulo.Cells[i].AddParagraph(titulos[i]);
 
@@ -207,8 +207,8 @@ public static class GeneradorPdf
                 desc.Format.Font.Color = Gris;
             }
             fila.Cells[3].AddParagraph(item.PrecioUnitario.ToString("N2", Uy));
-            fila.Cells[4].AddParagraph(item.DescuentoPct is { } pct ? pct.ToString("0.##", Uy) : "");
-            fila.Cells[5].AddParagraph(item.IndFact switch { 1 => "Exento", 2 => "Mín. 10 %", 3 => "Básica 22 %", _ => item.IndFact.ToString(Uy) });
+            fila.Cells[4].AddParagraph(item.DescuentoPct is { } pct ? pct.ToString("0.##", Uy) + " %" : "");
+            fila.Cells[5].AddParagraph(item.IndFact switch { 1 => "Exento", 2 => "10 %", 3 => "22 %", _ => item.IndFact.ToString(Uy) });
             fila.Cells[6].AddParagraph(item.MontoItem.ToString("N2", Uy));
             foreach (var c in new[] { 0, 3, 4, 6 })
                 fila.Cells[c].Format.Alignment = ParagraphAlignment.Right;
@@ -220,9 +220,9 @@ public static class GeneradorPdf
     {
         // Montos netos por tasa e IVA discriminado por tasa; total.
         var tabla = seccion.AddTable();
-        tabla.AddColumn(ancho * 0.56);
-        tabla.AddColumn(ancho * 0.30);
-        tabla.AddColumn(ancho * 0.14);
+        tabla.AddColumn(ancho * 0.40);
+        tabla.AddColumn(ancho * 0.34);
+        tabla.AddColumn(ancho * 0.26);
 
         void Agregar(string texto, decimal monto, bool resaltar = false)
         {
@@ -296,7 +296,8 @@ public static class GeneradorPdf
     {
         using var generador = new QRCodeGenerator();
         using var datos = generador.CreateQrCode(texto, QRCodeGenerator.ECCLevel.M);
-        return new PngByteQRCode(datos).GetGraphic(10);
+        // Con colores explícitos QRCoder genera un PNG RGBA de 8 bits, que PDFsharp lee (el de 1 bit no).
+        return new PngByteQRCode(datos).GetGraphic(10, [0, 0, 0, 255], [255, 255, 255, 255]);
     }
 
     private static void Grande(Paragraph parrafo, double tamanio)

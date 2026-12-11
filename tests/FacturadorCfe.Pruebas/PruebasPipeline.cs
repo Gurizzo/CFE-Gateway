@@ -27,7 +27,7 @@ public class PruebasPipeline
     }
 
     private static string[] Archivos(string carpeta, string patron) =>
-        Directory.Exists(carpeta) ? Directory.GetFiles(carpeta, patron).Select(Path.GetFileName).Order().ToArray()! : [];
+        Directory.Exists(carpeta) ? Directory.GetFiles(carpeta, patron).Select(f => Path.GetFileName(f)).Order().ToArray() : [];
 
     [Fact]
     public void RecorridoCompletoConLosEjemplosDelModoDemo()
@@ -143,7 +143,7 @@ public class PruebasPipeline
         File.WriteAllText(Path.Combine(configuracion.RutaEntrada, "ticket.json"), EjemplosDemo.Leer("01-e-ticket-almacen.json"));
 
         var pdf = Path.Combine(configuracion.RutaArchivo, "pdf", "2026", "11", "101-A-0000001.pdf");
-        for (var i = 0; i < 120 && !File.Exists(pdf); i++)
+        for (var i = 0; i < 120 && resultados.Count(r => r.Etapa == Etapa.Pdf) == 0; i++)
             await Task.Delay(250);
 
         Assert.True(File.Exists(pdf), string.Join(" | ", resultados.Select(r => $"{r.Etapa}: {r.Mensaje}")));
@@ -238,5 +238,8 @@ public class PruebasEnvioYPdf
         var bytes = File.ReadAllBytes(pdf);
         Assert.StartsWith("%PDF", Encoding.ASCII.GetString(bytes, 0, 4));
         Assert.True(bytes.Length > 10_000);
+        // El QR tiene que quedar como imagen dentro del PDF (y no el aviso de imagen inválida de MigraDoc).
+        var texto = Encoding.Latin1.GetString(bytes);
+        Assert.Matches(@"/Subtype\s*/Image", texto);
     }
 }
