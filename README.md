@@ -20,6 +20,8 @@ Los diagramas usan los nombres reales de las carpetas y de los endpoints. Lo mar
 
 ```mermaid
 flowchart LR
+    cliente(["Sistemas<br/>del cliente"])
+
     subgraph entradas["Entradas"]
         direction TB
         api["API web<br/>POST /cfe<br/>(X-Api-Key)"]
@@ -27,31 +29,23 @@ flowchart LR
         csv["CSV / Excel<br/>(futuro)"]
     end
 
-    cliente(["Sistemas<br/>del cliente"]) --> api
-    cliente --> carpeta
-    cliente -.-> csv
+    cliente --> entradas
+    entradas --> adaptador["IAdaptadorDeEntrada<br/>(AdaptadorJson)"]
 
-    api --> adaptador["IAdaptadorDeEntrada<br/>(AdaptadorJson)"]
-    carpeta --> adaptador
-    csv -.-> adaptador
-
-    subgraph nucleo["Núcleo"]
+    subgraph nucleo["Núcleo (carpetas 1-entrada a 5-pdf)"]
         direction TB
-        xml["1. XML CFE"] --> xsd["2. Validar XSD de DGI"]
+        xml["1. Transformar a XML CFE"] --> xsd["2. Validar XSD de DGI"]
         xsd --> firma["3. Firmar XMLDSig<br/>(certificado de prueba)"]
         firma --> dgi["4. Envío a DGI<br/>(simulado)"]
         dgi --> pdf["5. PDF con QR y CAE"]
     end
 
-    adaptador --> xml
-    pdf --> archivo["archivo/<br/>xml/AAAA/MM<br/>pdf/AAAA/MM"]
-
-    xml -- "datos inválidos" --> errores["errores/<br/>+ .txt con el motivo"]
-    xsd -- "no cumple" --> errores
-    dgi -- "rechazo E02–E07" --> errores
+    adaptador --> nucleo
+    nucleo -- "aceptado" --> archivo["archivo/<br/>xml/AAAA/MM<br/>pdf/AAAA/MM"]
+    nucleo -- "datos inválidos, no cumple el XSD<br/>o rechazo E02–E07" --> errores["errores/<br/>+ .txt con el motivo"]
 
     consulta["GET /cfe/{id}<br/>estado, XML firmado,<br/>PDF y acuse"] -.-> archivo
-    consola["Consola de<br/>administración<br/>(/admin, solo esta PC)"] -.-> nucleo
+    consola["Consola de administración<br/>(/admin, solo esta PC)"] -.-> nucleo
 
     classDef simulado fill:#fff3cd,stroke:#b8860b,color:#5c4400
     classDef error fill:#fde2e1,stroke:#c62828,color:#7f1d1d
