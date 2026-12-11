@@ -20,52 +20,45 @@ Los diagramas usan los nombres reales de las carpetas y de los endpoints. Lo mar
 
 ```mermaid
 flowchart LR
-    subgraph clientes["Sistemas del cliente"]
-        ventas["Sistema de ventas"]
-        otro["Programa que deja archivos"]
-        futuro["Planillas<br/>(futuro)"]
-    end
-
     subgraph entradas["Entradas"]
+        direction TB
         api["API web<br/>POST /cfe<br/>(X-Api-Key)"]
         carpeta["Carpeta<br/>1-entrada/"]
-        csv["Adaptadores CSV / Excel<br/>(preparados, sin implementar)"]
+        csv["CSV / Excel<br/>(futuro)"]
     end
 
-    ventas --> api
-    otro --> carpeta
-    futuro -.-> csv
+    cliente(["Sistemas<br/>del cliente"]) --> api
+    cliente --> carpeta
+    cliente -.-> csv
 
     api --> adaptador["IAdaptadorDeEntrada<br/>(AdaptadorJson)"]
     carpeta --> adaptador
     csv -.-> adaptador
 
-    subgraph nucleo["Núcleo: CfeGateway.Nucleo"]
-        xml["1. Transformar a XML CFE<br/>(1-entrada → 2-validar)"]
-        xsd["2. Validar XSD de DGI<br/>(2-validar → 3-firmar)"]
-        firma["3. Firmar XMLDSig<br/>certificado de PRUEBA<br/>(3-firmar → 4-enviar)"]
-        dgi["4. Envío a DGI (simulado)<br/>acuse y CAE simulados<br/>(4-enviar → 5-pdf)"]
-        pdf["5. PDF con QR y CAE<br/>(5-pdf)"]
-        xml --> xsd --> firma --> dgi --> pdf
+    subgraph nucleo["Núcleo"]
+        direction TB
+        xml["1. XML CFE"] --> xsd["2. Validar XSD de DGI"]
+        xsd --> firma["3. Firmar XMLDSig<br/>(certificado de prueba)"]
+        firma --> dgi["4. Envío a DGI<br/>(simulado)"]
+        dgi --> pdf["5. PDF con QR y CAE"]
     end
 
     adaptador --> xml
-    pdf --> archivo["archivo/xml/AAAA/MM<br/>archivo/pdf/AAAA/MM<br/>archivo/acuses/AAAA/MM"]
+    pdf --> archivo["archivo/<br/>xml/AAAA/MM<br/>pdf/AAAA/MM"]
 
-    xml -- "datos inválidos" --> errores["errores/<br/>archivo + .txt con el motivo"]
-    xsd -- "no cumple el XSD" --> errores
-    firma -- "firmado no cumple el XSD" --> errores
+    xml -- "datos inválidos" --> errores["errores/<br/>+ .txt con el motivo"]
+    xsd -- "no cumple" --> errores
     dgi -- "rechazo E02–E07" --> errores
 
-    consulta["GET /cfe/{id}<br/>estado, XML firmado,<br/>PDF y acuse"] -. "lee" .-> archivo
-    consola["Consola de administración<br/>(WPF, /admin solo esta PC)"] -. "estado, demo, pausa" .-> nucleo
+    consulta["GET /cfe/{id}<br/>estado, XML firmado,<br/>PDF y acuse"] -.-> archivo
+    consola["Consola de<br/>administración<br/>(/admin, solo esta PC)"] -.-> nucleo
 
     classDef simulado fill:#fff3cd,stroke:#b8860b,color:#5c4400
     classDef error fill:#fde2e1,stroke:#c62828,color:#7f1d1d
-    classDef futuroc fill:#f2f2f2,stroke:#999,stroke-dasharray:4 3,color:#555
+    classDef futuro fill:#f2f2f2,stroke:#999,stroke-dasharray:4 3,color:#555
     class dgi simulado
     class errores error
-    class csv,futuro futuroc
+    class csv futuro
 ```
 
 ### Carpeta y API de validación
