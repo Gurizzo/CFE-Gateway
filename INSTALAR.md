@@ -46,16 +46,22 @@ El servicio corre como *LocalSystem* y escucha en `http://localhost:5080` (solo 
 
 ## Antes de usarlo con clientes
 
-- **Sacá el cliente de demo** de `configuracion.json` y agregá un cliente por sistema que vaya a mandar comprobantes, cada uno con una clave larga y al azar:
+- **Sacá el cliente de demo** de `configuracion.json` (la entrada con `"esDemo": true`) y creá un cliente por sistema que vaya a mandar comprobantes:
 
-  ```json
-  "clientes": [
-    { "nombre": "sistema-de-ventas", "clave": "<una clave larga generada al azar>" }
-  ]
+  ```powershell
+  .\CfeGateway.Servicio.exe nuevo-cliente sistema-de-ventas
   ```
 
-  Las claves viven solo en ese archivo; nunca en el repositorio. Después reiniciá el servicio.
+  Genera una clave larga al azar y la muestra **una sola vez**: copiala y pasásela a ese sistema. En `configuracion.json` queda solo su hash SHA-256 (`claveHash`), así que si se pierde hay que crear otro cliente. Si una configuración vieja tiene claves en claro (`"clave"`), el servicio las pasa a hash al arrancar. Después reiniciá el servicio.
+- Si `urlApi` no es de esta PC (por ejemplo `http://0.0.0.0:5080`), el servicio **ignora el cliente de demo** y apaga Swagger y `/openapi`, porque la clave de demo es pública.
 - Para que lo usen otras PC, cambiá `urlApi` (por ejemplo `http://0.0.0.0:5080`) y ponelo detrás de **HTTPS** (un proxy inverso como IIS o Caddy): la clave viaja en una cabecera y sin HTTPS se puede leer en la red.
+- **Permisos de la carpeta.** `%ProgramData%\CFE-Gateway` se crea sin heredar permisos: solo SYSTEM, Administradores y el usuario que la creó pueden entrar (ahí están `configuracion.json` y `clave-admin.txt`). Si el servicio la creó como LocalSystem, abrí la consola **como administrador** o dale permiso a tu usuario:
+
+  ```powershell
+  icacls "$env:ProgramData\CFE-Gateway" /grant "${env:USERNAME}:(OI)(CI)M"
+  ```
+
+  Si la carpeta venía de una versión anterior, se puede restringir igual: `icacls "$env:ProgramData\CFE-Gateway" /inheritance:r /grant:r "SYSTEM:(OI)(CI)F" "Administradores:(OI)(CI)F"` (en Windows en inglés, `Administrators`). Los sistemas que dejan archivos en `1-entrada` necesitan permiso de escritura solo en esa carpeta.
 - `tamanioMaximoEntrada` limita el tamaño de lo que se recibe (1 MB por defecto).
 
 ## Probar la API con curl

@@ -50,7 +50,7 @@ public class PruebasGeneracion
         var receptor = encabezado.Element(Ns + "Receptor")!;
         Assert.Equal("2", receptor.Element(Ns + "TipoDocRecep")!.Value);
         Assert.Equal("UY", receptor.Element(Ns + "CodPaisRecep")!.Value);
-        Assert.Equal("210000010014", receptor.Element(Ns + "DocRecep")!.Value);
+        Assert.Equal("200000000011", receptor.Element(Ns + "DocRecep")!.Value);
         var totales = encabezado.Element(Ns + "Totales")!;
         Assert.Equal("4500.00", totales.Element(Ns + "MntNoGrv")!.Value);
         Assert.Equal("1782.00", totales.Element(Ns + "MntNetoIvaTasaMin")!.Value);
@@ -76,7 +76,7 @@ public class PruebasGeneracion
     {
         { "RUT del emisor", e => e.Emisor.Rut = "210000000018" },
         { "receptor con RUT", e => e.Receptor = null },
-        { "receptor con RUT", e => e.Receptor!.Documento = "210000010015" },
+        { "receptor con RUT", e => e.Receptor!.Documento = "200000000012" },
         { "tipo de cambio", e => e.Moneda = "USD" },
         { "no coincide", e => e.TotalEsperado = 1m },
         { "no soportado", e => e.TipoCfe = 112 },
@@ -99,7 +99,7 @@ public class PruebasGeneracion
     public void ETicketConCedulaInvalida()
     {
         var entrada = Datos.ETicket();
-        entrada.Receptor = new() { TipoDocumento = "ci", Documento = "12345673" };
+        entrada.Receptor = new() { TipoDocumento = "ci", Documento = "00000001" };
         Assert.Throws<ErrorDeComprobante>(() => GeneradorXmlCfe.Generar(entrada, Datos.Constancia(101), 1, Datos.Momento));
     }
 

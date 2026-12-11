@@ -32,7 +32,11 @@ Servicio intermedio de facturación electrónica de Uruguay (CFE). Un cliente ma
 
 - **XSD de DGI no se redistribuyen** (sin licencia explícita): el servicio y las pruebas los descargan de `https://www.efactura.dgi.gub.uy/files/xsds_fe_1_44_2-zip?es`. `xsd-dgi/` está en `.gitignore`.
 - Configuración compartida en `%ProgramData%\CFE-Gateway\configuracion.json` (servicio como LocalSystem y consola del usuario). Si no existe se crea con el **cliente de demo** y su clave pública `demo-clave-de-ejemplo-NO-USAR-EN-PRODUCCION`; el servicio avisa en el registro y la consola lo muestra.
-- Autenticación: cabecera `X-Api-Key`; se compara el SHA-256 en tiempo constante contra todos los clientes. Cada cliente ve solo sus solicitudes (lo ajeno responde 404).
+- Autenticación: cabecera `X-Api-Key`; la configuración guarda solo el SHA-256 de cada clave (`claveHash`; las claves viejas en claro se migran al cargar) y se compara en tiempo constante contra todos los clientes. Cada cliente ve solo sus solicitudes (lo ajeno responde 404). `CfeGateway.Servicio.exe nuevo-cliente <nombre>` crea un cliente y muestra la clave una sola vez.
+- Si la API escucha fuera de esta PC (`ConfiguracionPipeline.EsSoloLocal`), el cliente de demo se ignora y Swagger y `/openapi` responden 404. La clave de demo solo aparece en el OpenAPI si el demo está habilitado.
+- La carpeta de la configuración se crea con `CarpetaProtegida` (sin herencia; SYSTEM, Administradores y el usuario que la crea).
+- Firma: `FirmadorCfe.RevisarFormaDeFirma` exige la forma de DGI antes de verificar (una Signature, último hijo de la raíz, una Reference URI="", enveloped + C14N, RSA-SHA256, SHA-256, sin ds:Object); si no, "firma con formato no admitido" (contra signature wrapping).
+- El informe de validación marca "certificado de prueba" solo si la huella SHA-256 coincide con `certificado-prueba.pfx` local; el Subject no alcanza.
 - `/admin`: solo loopback **y** cabecera `X-Admin-Clave` (clave al azar en `clave-admin.txt`, al lado de la configuración). La cabecera propia impide que una página web dispare pedidos a localhost. Fuera del documento OpenAPI.
 - Tamaño máximo de entrada (1 MB por defecto) en Kestrel, en la lectura del cuerpo y en las carpetas. Los XML de afuera se leen con `DtdProcessing.Prohibit` y sin resolver externo.
 - `POST /cfe` lee el comprobante con el adaptador (400 si está mal armado, sin gastar número), deja el archivo en `1-entrada` y espera hasta 30 s el final. Los errores de negocio (RUT inválido, rechazo E0x) son `201` con `estado` `error`/`rechazado`, no 4xx: la solicitud existe y se puede consultar.
@@ -41,9 +45,9 @@ Servicio intermedio de facturación electrónica de Uruguay (CFE). Un cliente ma
 - Firma: enveloped, `Reference URI=""`, C14N, RSA-SHA256, SHA-256, `X509Data` con certificado y `X509IssuerSerial`. El `<Signature>` sale con el namespace por defecto (sin prefijo `ds:`). La verificación usa el certificado del propio XML (no la cadena de confianza).
 - El CFE firmado se guarda sin reindentar (`FirmadorCfe.Guardar`): cambiar espacios rompe la firma.
 - Precios con IVA incluido: IVA = bruto × tasa / (100 + tasa). Redondeo `AwayFromZero` a 2 decimales.
-- **PDFsharp-MigraDoc fijo en 6.2.4** (6.5+ es AGPL). `System.Security.Cryptography.Pkcs` fijado a 10.0.16 porque PDFsharp trae la 8.0.1 vulnerable. Paquetes de Microsoft en 10.0.x (los 11.x son para .NET 11).
+- **PDFsharp-MigraDoc fijo en `[6.2.4]`** (6.5+ es AGPL; `dependabot.yml` ignora PDFsharp >= 6.5). Las actions del CI van fijadas por SHA. `System.Security.Cryptography.Pkcs` fijado a 10.0.16 porque PDFsharp trae la 8.0.1 vulnerable. Paquetes de Microsoft en 10.0.x (los 11.x son para .NET 11).
 - El QR se genera como PNG RGBA: el PNG de 1 bit no lo lee PDFsharp.
-- Datos de ejemplo inventados: emisor 210000000019 "Empresa Ejemplo S.A.", receptores 210000010014 y 210000030015, CI 12345672. CAE simulados 90000000101 y 90000000111.
+- Datos de ejemplo inventados: emisor 210000000019 "Empresa Ejemplo S.A.", receptores 200000000011 y 180000000013, CI 0.000.000-0 (numeración en cero: DV válido pero no existen). CAE simulados 90000000101 y 90000000111.
 
 ## Probar en la PC
 

@@ -7,7 +7,7 @@ public class PruebasDocumentos
 {
     [Theory]
     [InlineData("210000000019")]
-    [InlineData("210000010014")]
+    [InlineData("200000000011")]
     [InlineData("219999830019")] // RUT de ejemplo que usa DGI en su documentación
     public void RutValido(string rut) => Assert.True(Documentos.EsRutValido(rut));
 
@@ -16,7 +16,7 @@ public class PruebasDocumentos
     [InlineData("21000000001")] // 11 dígitos
     [InlineData("2100000000190")]
     [InlineData("990000000014")] // departamento inexistente
-    [InlineData("21000001A014")]
+    [InlineData("20000000A011")]
     [InlineData("")]
     [InlineData(null)]
     public void RutInvalido(string? rut) => Assert.False(Documentos.EsRutValido(rut));
@@ -25,9 +25,10 @@ public class PruebasDocumentos
     public void DigitoVerificadorSinValorPosible() => Assert.Null(Documentos.DigitoVerificadorRut("21000002001"));
 
     [Theory]
-    [InlineData("12345672", true)]
-    [InlineData("1.234.567-2", true)]
-    [InlineData("12345673", false)]
+    [InlineData("00000000", true)]
+    [InlineData("0.000.000-0", true)]
+    [InlineData("00000001", false)]
+    [InlineData("00000016", true)]
     [InlineData("abc", false)]
     public void Cedula(string ci, bool esperado) => Assert.Equal(esperado, Documentos.EsCiValida(ci));
 }
