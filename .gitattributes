@@ -1,0 +1,14 @@
+# Normalizar fines de línea
+* text=auto
+
+# Scripts
+*.sh text eol=lf
+*.ps1 text eol=crlf
+
+# Binarios
+*.png binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.pfx binary
