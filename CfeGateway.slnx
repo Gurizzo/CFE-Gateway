@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CfeGateway.Consola/CfeGateway.Consola.csproj" />
+    <Project Path="src/CfeGateway.Nucleo/CfeGateway.Nucleo.csproj" />
+    <Project Path="src/CfeGateway.Servicio/CfeGateway.Servicio.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CfeGateway.Pruebas/CfeGateway.Pruebas.csproj" />
+  </Folder>
+</Solution>
