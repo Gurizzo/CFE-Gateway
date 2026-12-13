@@ -1,0 +1,103 @@
+<ui:FluentWindow x:Class="CfeGateway.Consola.AcercaDe"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 Title="Acerca de CFE-Gateway"
+                 Icon="pack://application:,,,/Assets/icono.ico"
+                 Width="540" SizeToContent="Height" MaxHeight="720" ResizeMode="NoResize"
+                 WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+                 ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="Mica"
+                 WindowCornerPreference="Round">
+    <ui:FluentWindow.Resources>
+        <Style x:Key="Secundario" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="Credito" TargetType="TextBlock" BasedOn="{StaticResource Secundario}">
+            <Setter Property="Margin" Value="0,0,0,8" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <!-- Color de acento del tema: se lee bien en claro y en oscuro -->
+        <Style TargetType="Hyperlink">
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+        </Style>
+    </ui:FluentWindow.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Grid.Row="0" Title="Acerca de" ShowMinimize="False" ShowMaximize="False" />
+
+        <!-- Solo baja: nunca scroll horizontal -->
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="20,4,20,8">
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                    <Image Source="pack://application:,,,/Assets/icono.png" Width="32" Height="32" Margin="0,0,12,0" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="CFE-Gateway" FontSize="20" FontWeight="SemiBold" />
+                        <TextBlock x:Name="textoVersion" Style="{StaticResource Secundario}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <TextBlock Style="{StaticResource Secundario}" Margin="0,0,0,12"
+                           Text="Servicio intermedio de facturación electrónica de Uruguay (CFE): arma el XML, lo valida con los XSD de DGI, lo firma, simula el envío y genera el PDF. Esta es la consola de administración." />
+
+                <Border Background="{DynamicResource SystemFillColorCautionBackgroundBrush}" CornerRadius="6" Padding="12,8" Margin="0,0,0,12">
+                    <TextBlock TextWrapping="Wrap">
+                        <Run Text="Simulación, sin validez fiscal." FontWeight="SemiBold" />
+                        <Run Text="No se conecta a DGI: el envío y el CAE son inventados y la firma usa un certificado de prueba autofirmado. No sirve para facturar." />
+                    </TextBlock>
+                </Border>
+
+                <TextBlock TextWrapping="Wrap" Margin="0,0,0,4">
+                    <Run Text="Hecha por Gurizzo ·" />
+                    <Hyperlink NavigateUri="https://gurizzo.github.io/Portfolio/" RequestNavigate="Enlace_RequestNavigate">Portfolio</Hyperlink>
+                    <Run Text="·" />
+                    <Hyperlink NavigateUri="https://github.com/Gurizzo/CFE-Gateway" RequestNavigate="Enlace_RequestNavigate">Código en GitHub</Hyperlink>
+                </TextBlock>
+                <TextBlock Style="{StaticResource Secundario}" FontSize="12" Margin="0,0,0,16"
+                           Text="Licencia MIT. El ícono es propio. Los XSD son de DGI y no vienen incluidos: el servicio los descarga del portal oficial." />
+
+                <TextBlock Text="Créditos" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8" />
+                <TextBlock Style="{StaticResource Credito}">
+                    <Hyperlink NavigateUri="https://github.com/lepoco/wpfui" RequestNavigate="Enlace_RequestNavigate">WPF-UI</Hyperlink>
+                    <Run Text="— diseño de la consola. Leszek Pomianowski y colaboradores (lepo.co). Licencia MIT. Trae los íconos" />
+                    <Hyperlink NavigateUri="https://github.com/microsoft/fluentui-system-icons" RequestNavigate="Enlace_RequestNavigate">Fluent UI System Icons</Hyperlink>
+                    <Run Text="(Microsoft, MIT)." />
+                </TextBlock>
+                <TextBlock Style="{StaticResource Credito}">
+                    <Hyperlink NavigateUri="https://github.com/empira/PDFsharp" RequestNavigate="Enlace_RequestNavigate">PDFsharp y MigraDoc</Hyperlink>
+                    <Run Text="6.2.4 — PDF de la representación impresa. empira Software GmbH. Licencia MIT." />
+                </TextBlock>
+                <TextBlock Style="{StaticResource Credito}">
+                    <Hyperlink NavigateUri="https://github.com/Shane32/QRCoder" RequestNavigate="Enlace_RequestNavigate">QRCoder</Hyperlink>
+                    <Run Text="— código QR del PDF. Raffael Herrmann y Shane Krueger. Licencia MIT." />
+                </TextBlock>
+                <TextBlock Style="{StaticResource Credito}">
+                    <Hyperlink NavigateUri="https://github.com/domaindrivendev/Swashbuckle.AspNetCore" RequestNavigate="Enlace_RequestNavigate">Swashbuckle.AspNetCore</Hyperlink>
+                    <Run Text="— página para probar la API. Richard Morris. Licencia MIT. Incluye" />
+                    <Hyperlink NavigateUri="https://github.com/swagger-api/swagger-ui" RequestNavigate="Enlace_RequestNavigate">Swagger UI</Hyperlink>
+                    <Run Text="(SmartBear Software, Apache-2.0)." />
+                </TextBlock>
+                <TextBlock Style="{StaticResource Credito}">
+                    <Hyperlink NavigateUri="https://github.com/dotnet/aspnetcore" RequestNavigate="Enlace_RequestNavigate">ASP.NET Core</Hyperlink>
+                    <Run Text="y" />
+                    <Hyperlink NavigateUri="https://github.com/dotnet/runtime" RequestNavigate="Enlace_RequestNavigate">.NET</Hyperlink>
+                    <Run Text="— API web, OpenAPI, servicio de Windows, firma XML y el entorno de ejecución. Microsoft y .NET Foundation. Licencia MIT." />
+                </TextBlock>
+                <TextBlock Style="{StaticResource Credito}">
+                    <Run Text="Los avisos completos de licencia están en THIRD-PARTY-NOTICES.md, al lado del programa y en el" />
+                    <Hyperlink NavigateUri="https://github.com/Gurizzo/CFE-Gateway/blob/main/THIRD-PARTY-NOTICES.md" RequestNavigate="Enlace_RequestNavigate">repositorio</Hyperlink><Run Text="." />
+                </TextBlock>
+            </StackPanel>
+        </ScrollViewer>
+
+        <ui:Button Grid.Row="2" Content="Cerrar" HorizontalAlignment="Right" Margin="20,8,20,20" Appearance="Primary"
+                   IsCancel="True" IsDefault="True" Click="Cerrar_Click" />
+    </Grid>
+</ui:FluentWindow>

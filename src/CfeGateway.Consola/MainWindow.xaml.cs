@@ -21,6 +21,7 @@ public partial class MainWindow : FluentWindow
     private readonly ClienteDelServicio servicio = new();
     private EstadoGateway? ultimoEstado;
     private bool consultando;
+    private AvisoDeVersion? versionNueva;
 
     public MainWindow()
     {
@@ -33,6 +34,7 @@ public partial class MainWindow : FluentWindow
         {
             await ActualizarAsync();
             reloj.Start();
+            await BuscarVersionNuevaAsync();
         };
         Closing += (_, _) =>
         {
@@ -206,6 +208,45 @@ public partial class MainWindow : FluentWindow
 
     private void AbrirApi_Click(object sender, RoutedEventArgs e) =>
         Process.Start(new ProcessStartInfo(servicio.Url + "/swagger") { UseShellExecute = true });
+
+    // ---------- Versión nueva y Acerca de ----------
+
+    /// <summary>Consulta en segundo plano, como mucho una vez por día. Si no hay nada nuevo o falla, no muestra nada.</summary>
+    private async Task BuscarVersionNuevaAsync()
+    {
+        var instalada = typeof(MainWindow).Assembly.GetName().Version!;
+        versionNueva = await Task.Run(() => Actualizaciones.BuscarAsync(instalada, DateOnly.FromDateTime(DateTime.Now),
+            Actualizaciones.ArchivoEstadoPorDefecto, () => Actualizaciones.ConsultarAsync()));
+        if (versionNueva is null)
+            return;
+        tituloVersion.Text = $"Hay una versión nueva: {versionNueva.Etiqueta}";
+        detalleVersion.Text = $"Tenés la v{instalada.ToString(3)}. La descarga se abre en el navegador; nada se instala solo.";
+        avisoVersion.Visibility = Visibility.Visible;
+    }
+
+    private async void DescargarVersion_Click(object sender, RoutedEventArgs e)
+    {
+        if (versionNueva is null)
+            return;
+        try
+        {
+            using var navegador = Process.Start(new ProcessStartInfo(versionNueva.Pagina) { UseShellExecute = true });
+            avisoVersion.Visibility = Visibility.Collapsed;
+        }
+        catch (Exception)
+        {
+            await MostrarMensaje("No se pudo abrir el navegador", $"La versión nueva está en {versionNueva.Pagina}");
+        }
+    }
+
+    private void AhoraNo_Click(object sender, RoutedEventArgs e)
+    {
+        if (versionNueva is not null)
+            Actualizaciones.Descartar(versionNueva, Actualizaciones.ArchivoEstadoPorDefecto);
+        avisoVersion.Visibility = Visibility.Collapsed;
+    }
+
+    private void AcercaDe_Click(object sender, RoutedEventArgs e) => new AcercaDe { Owner = this }.ShowDialog();
 
     private void AbrirRaiz_Click(object sender, RoutedEventArgs e)
     {

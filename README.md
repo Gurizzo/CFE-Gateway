@@ -194,6 +194,18 @@ La administración (`/admin/…`) solo responde a pedidos desde la misma PC con 
 - `totalEsperado` es opcional: si no coincide con el cálculo, el comprobante va a errores.
 - Hay 7 ejemplos en [`src/CfeGateway.Nucleo/Ejemplos`](src/CfeGateway.Nucleo/Ejemplos), incluidos tres que fallan a propósito (RUT inválido, domicilio demasiado largo para el XSD y monto excesivo que la DGI simulada rechaza).
 
+## Acerca de y aviso de versión nueva
+
+- **Acerca de** (botón en la barra de acciones de la consola): versión, autor, enlaces al portfolio y al repo, la aclaración de que es una simulación sin validez fiscal y los créditos de lo que es de terceros.
+- **Aviso de versión nueva** (en las versiones posteriores a la 1.0.0): si hay un Release más nuevo, la consola muestra un aviso arriba con **Descargar** (abre la página del Release en el navegador) y **Ahora no** (no vuelve a avisar de esa versión). Nunca descarga ni instala nada sola.
+
+## Privacidad
+
+- Los comprobantes, XML, PDF y registros no salen de la PC: el envío a DGI es simulado. La única descarga del servicio son los XSD oficiales del portal de e-Factura de DGI.
+- La consola consulta `https://api.github.com/repos/Gurizzo/CFE-Gateway/releases/latest` al abrirse, como mucho una vez por día, para saber si hay una versión nueva. Es un pedido público, sin cuentas ni claves, que no manda datos de la persona, de la PC ni de los comprobantes: solo se identifica como `CFE-Gateway`. Como en cualquier conexión, GitHub ve la dirección IP.
+- Sin conexión o con un error no pasa nada: la consola sigue igual y no muestra errores. El servicio de Windows y la API no consultan nada.
+- `%LOCALAPPDATA%\CFE-Gateway\actualizaciones.json` guarda, por usuario, la fecha de la última consulta y la versión a la que se le dijo «Ahora no». Nada más.
+
 ## Esquemas XSD de DGI
 
 DGI no publica una licencia que permita redistribuir sus XSD, así que **no están en el repo ni en el zip**: el servicio los baja del portal oficial al arrancar (o desde la consola) y los guarda en `%ProgramData%\CFE-Gateway\xsd-dgi`. También se puede bajar el zip a mano de <https://www.efactura.dgi.gub.uy/files/xsds_fe_1_44_2-zip?es> y copiar los `.xsd` ahí. Detalle de fuentes y decisiones en [docs/fuentes-dgi.md](docs/fuentes-dgi.md).
@@ -226,9 +238,9 @@ dotnet test CfeGateway.slnx -c Release
 dotnet run --project src/CfeGateway.Servicio
 ```
 
-Las pruebas (xUnit) descargan los XSD de DGI la primera vez a `xsd-dgi/`. Cubren generación de e-Ticket y e-Factura, validación XSD, firma y verificación, totales e IVA, archivo por año y mes, envío simulado, PDF, el recorrido completo, la carpeta de validación (válido, XSD inválido, firma alterada, sin firma), los adaptadores de entrada, el seguimiento de solicitudes y la API de punta a punta con `WebApplicationFactory` (autenticación, aislamiento entre clientes, límites de tamaño, `/admin`).
+Las pruebas (xUnit) descargan los XSD de DGI la primera vez a `xsd-dgi/`. Cubren generación de e-Ticket y e-Factura, validación XSD, firma y verificación, totales e IVA, archivo por año y mes, envío simulado, PDF, el recorrido completo, la carpeta de validación (válido, XSD inválido, firma alterada, sin firma), los adaptadores de entrada, el seguimiento de solicitudes la API de punta a punta con `WebApplicationFactory` (autenticación, aislamiento entre clientes, límites de tamaño, `/admin`) y el aviso de versión nueva (comparación por número, etiquetas que no son de versión, una consulta por día, «Ahora no», respuestas inválidas o enormes, enlaces ajenos).
 
-Para armar el zip autocontenido (servicio + consola + `INSTALAR.md`):
+Para armar el zip autocontenido (servicio + consola + `INSTALAR.md`, `LICENSE` y `THIRD-PARTY-NOTICES.md`):
 
 ```powershell
 .\publicar.ps1 -Autocontenido -Zip
@@ -236,7 +248,7 @@ Para armar el zip autocontenido (servicio + consola + `INSTALAR.md`):
 
 ## Tecnologías
 
-C# y .NET 10: ASP.NET Core (minimal API, OpenAPI, servicio de Windows), WPF con [WPF-UI](https://github.com/lepoco/wpfui), `FileSystemWatcher`, `System.Security.Cryptography.Xml` para la firma, [PDFsharp/MigraDoc](https://github.com/empira/PDFsharp) 6.2.4 para el PDF, [QRCoder](https://github.com/Shane32/QRCoder) y [Swagger UI](https://github.com/domaindrivendev/Swashbuckle.AspNetCore). Todo con licencia MIT ([THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)).
+C# y .NET 10: ASP.NET Core (minimal API, OpenAPI, servicio de Windows), WPF con [WPF-UI](https://github.com/lepoco/wpfui), `FileSystemWatcher`, `System.Security.Cryptography.Xml` para la firma, [PDFsharp/MigraDoc](https://github.com/empira/PDFsharp) 6.2.4 para el PDF, [QRCoder](https://github.com/Shane32/QRCoder) y [Swashbuckle](https://github.com/domaindrivendev/Swashbuckle.AspNetCore) con [Swagger UI](https://github.com/swagger-api/swagger-ui). Licencias MIT (.NET y ASP.NET Core: Microsoft y .NET Foundation; WPF-UI: Leszek Pomianowski y colaboradores, con los íconos Fluent UI System Icons de Microsoft; PDFsharp/MigraDoc: empira Software; QRCoder: Raffael Herrmann y Shane Krueger; Swashbuckle: Richard Morris) y Apache-2.0 (Swagger UI: SmartBear Software). Los avisos y textos completos de licencia están en [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), que también va en el zip. El ícono es propio.
 
 ## Licencia
 
