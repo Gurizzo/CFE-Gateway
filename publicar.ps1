@@ -30,7 +30,9 @@ foreach ($archivo in 'README.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'INSTALAR
 }
 
 if ($Zip) {
-    $version = ([xml](Get-Content (Join-Path $PSScriptRoot 'src\CfeGateway.Servicio\CfeGateway.Servicio.csproj'))).Project.PropertyGroup.Version
+    # Versión única para servicio y consola, en Directory.Build.props.
+    $version = ([xml](Get-Content (Join-Path $PSScriptRoot 'Directory.Build.props') -Encoding UTF8)).Project.PropertyGroup.Version
+    if (-not $version) { throw 'No se encontró <Version> en Directory.Build.props' }
     $archivoZip = Join-Path (Split-Path $Salida) "CFE-Gateway-v$version-win-x64.zip"
     if (Test-Path $archivoZip) { Remove-Item $archivoZip }
     # tar.exe de Windows arma el zip con barras normales (Compress-Archive usa barras invertidas).

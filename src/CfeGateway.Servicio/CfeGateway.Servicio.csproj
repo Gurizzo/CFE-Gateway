@@ -6,7 +6,6 @@
     <Nullable>enable</Nullable>
     <AssemblyName>CfeGateway.Servicio</AssemblyName>
     <RootNamespace>CfeGateway.Servicio</RootNamespace>
-    <Version>1.0.0</Version>
     <Product>CFE-Gateway</Product>
     <ApplicationIcon>..\..\assets\icono.ico</ApplicationIcon>
     <InvariantGlobalization>false</InvariantGlobalization>

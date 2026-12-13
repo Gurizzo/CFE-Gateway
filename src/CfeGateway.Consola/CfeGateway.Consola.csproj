@@ -12,7 +12,6 @@
     <ApplicationIcon>..\..\assets\icono.ico</ApplicationIcon>
     <Product>CFE-Gateway</Product>
     <Description>Facturación electrónica de Uruguay por carpetas (simulación, sin validez fiscal)</Description>
-    <Version>1.0.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
