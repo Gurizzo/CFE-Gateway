@@ -8,7 +8,7 @@ Servicio intermedio de facturación electrónica de Uruguay (CFE). Un cliente ma
 - Pruebas: `dotnet test CfeGateway.slnx -c Release` (bajan los XSD de DGI a `xsd-dgi/` la primera vez; o `CFE_GATEWAY_XSD=<carpeta>`).
 - Servicio en consola: `dotnet run --project src/CfeGateway.Servicio` (escucha en `http://localhost:5080`, Swagger en `/swagger`). Para no tocar `%ProgramData%`: `--Gateway:ArchivoConfiguracion=<ruta>\configuracion.json` o la variable `CFE_GATEWAY_CONFIGURACION` (la consola WPF también la respeta).
 - Consola de administración: `dotnet run --project src/CfeGateway.Consola`.
-- Zip del Release: `.\publicar.ps1 -Autocontenido -Zip` → `CFE-Gateway-v<versión>-win-x64.zip` (servicio + consola + INSTALAR.md; la versión sale de `src/CfeGateway.Servicio/CfeGateway.Servicio.csproj`).
+- Zip del Release: `.\publicar.ps1 -Autocontenido -Zip` → `CFE-Gateway-v<versión>-win-x64.zip` (servicio + consola + INSTALAR.md, LICENSE y THIRD-PARTY-NOTICES.md; la versión sale de `Directory.Build.props`).
 - Ícono: `powershell -File assets\generar-icono.ps1`.
 
 ## Estructura
@@ -21,9 +21,10 @@ Servicio intermedio de facturación electrónica de Uruguay (CFE). Un cliente ma
   - `Solicitudes.cs`: `RegistroDeSolicitudes`, una ficha JSON por solicitud en `estado/solicitudes` (canal, cliente, estado, historial, archivos). Las etapas 2–5 se asocian por el id del CFE.
   - `ValidacionDeXml.cs`: `ValidadorDeXml` (XSD + firma + certificado, XML leído sin DTD) e `InformeDeValidacion`; `VigilanteDeValidacion` (carpeta `validar/`).
   - `Gateway.cs`: une pipeline, solicitudes y validación; `Recibir` (canal API), `EstadoGateway` para la consola.
+  - `Actualizaciones.cs`: aviso de versión nueva (solo lo usa la consola).
   - `Configuracion.cs` (carpetas, `UrlApi`, `Clientes`, `TamanioMaximoEntrada`, CAE simulados, hora de Montevideo), `Estado.cs`, `EjemplosDemo.cs` + `Ejemplos/*.json`.
 - `src/CfeGateway.Servicio` (ASP.NET Core): `Program.cs` (host, `UseWindowsService`, OpenAPI + Swagger UI), `ApiGateway.cs` (endpoints, clave por cliente, `/admin`), `ServicioGateway.cs` (dueño del Gateway, clave de administración, cambio de raíz; `TrabajadorGateway` arranca/detiene y baja los XSD si faltan).
-- `src/CfeGateway.Consola` (WPF + WPF-UI): `MainWindow`, `Vistas.cs`, `ClienteDelServicio.cs` (llama a `/admin` con `clave-admin.txt`). No procesa por su cuenta.
+- `src/CfeGateway.Consola` (WPF + WPF-UI): `MainWindow` (con el aviso de versión nueva), `AcercaDe` (versión del ensamblado, autor, enlaces, aclaración de simulación y créditos: tiene que coincidir con «Tecnologías» del README y con `THIRD-PARTY-NOTICES.md`), `Vistas.cs`, `ClienteDelServicio.cs` (llama a `/admin` con `clave-admin.txt`). No procesa por su cuenta.
 - `tests/CfeGateway.Pruebas`: xUnit. `PruebasApi.cs` usa `WebApplicationFactory<Program>` (`FabricaGateway`, configuración temporal; la cabecera `X-Prueba-Local` simula una petición desde la misma PC).
 - README `## Cómo funciona`: tres diagramas Mermaid (flujo general, validación, secuencia de la API) que GitHub dibuja solo. Si cambian carpetas, endpoints o etapas, actualizarlos.
 - `docs/fuentes-dgi.md`: documentos de DGI usados (con versión) y decisiones. `INSTALAR.md`: instalación del servicio (va en el zip).
@@ -46,12 +47,17 @@ Servicio intermedio de facturación electrónica de Uruguay (CFE). Un cliente ma
 - El CFE firmado se guarda sin reindentar (`FirmadorCfe.Guardar`): cambiar espacios rompe la firma.
 - Precios con IVA incluido: IVA = bruto × tasa / (100 + tasa). Redondeo `AwayFromZero` a 2 decimales.
 - **PDFsharp-MigraDoc fijo en `[6.2.4]`** (6.5+ es AGPL; `dependabot.yml` ignora PDFsharp >= 6.5). Las actions del CI van fijadas por SHA. `System.Security.Cryptography.Pkcs` fijado a 10.0.16 porque PDFsharp trae la 8.0.1 vulnerable. Paquetes de Microsoft en 10.0.x (los 11.x son para .NET 11).
+- Aviso de versión nueva: solo la consola consulta `releases/latest` de GitHub, como mucho una vez por día, sin mandar datos (User-Agent `CFE-Gateway`, 5 s y 256 KB como máximo); el servicio y la API no consultan nada. La fecha se anota antes de consultar (un intento fallido cuenta). El enlace se arma con la etiqueta validada, nunca con el `html_url` de la respuesta. Estado por usuario en `%LOCALAPPDATA%\CFE-Gateway\actualizaciones.json`. Las etiquetas de Release tienen que ser `vX.Y.Z`; borradores, versiones previas y otras etiquetas se ignoran. Depende de publicar cada versión como Release.
+- `THIRD-PARTY-NOTICES.md` lleva los textos completos de licencia copiados de la fuente (versión exacta de cada paquete). Swashbuckle trae Swagger UI (`swagger-ui-dist`, Apache-2.0, SmartBear): si cambia la versión de Swashbuckle, revisar la de Swagger UI en su `package.json`.
+- Versión única en `Directory.Build.props` (servicio, consola y nombre del zip): ningún `.csproj` tiene `<Version>` propio.
 - El QR se genera como PNG RGBA: el PNG de 1 bit no lo lee PDFsharp.
 - Datos de ejemplo inventados: emisor 210000000019 "Empresa Ejemplo S.A.", receptores 200000000011 y 180000000013, CI 0.000.000-0 (numeración en cero: DV válido pero no existen). CAE simulados 90000000101 y 90000000111.
 
 ## Probar en la PC
 
 `publicar.ps1 -Autocontenido`, definir `CFE_GATEWAY_CONFIGURACION` apuntando a un `configuracion.json` en una carpeta neutra (por ejemplo `C:\Demo-CFE-Gateway`, con el cliente demo), abrir `dist\CfeGateway.Consola.exe`, **Iniciar servicio**, **Modo demo**, llamar a la API con `curl.exe` y dejar XML en `validar/`. Mirar los PDF en `archivo/pdf`. Para el GIF, capturar solo la ventana de la consola.
+
+Aviso de versión nueva: `dotnet run --project src/CfeGateway.Consola -p:Version=0.9.0` simula que hay una versión nueva; la versión normal no tiene que avisar; con `HTTPS_PROXY=http://127.0.0.1:1` se simula estar sin conexión. Borrar `%LOCALAPPDATA%\CFE-Gateway\actualizaciones.json` entre pruebas (una consulta por día).
 
 ## Pendientes
 

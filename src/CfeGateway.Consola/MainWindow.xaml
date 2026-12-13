@@ -23,6 +23,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -39,8 +40,32 @@
                     Message="El envío a DGI es simulado (no se conecta a ningún servicio), el CAE es inventado y la firma usa un certificado de prueba autofirmado." />
 
 
+        <!-- Aviso de versión nueva: no bloquea y solo aparece si hay un Release más nuevo -->
+        <ui:Card x:Name="avisoVersion" Grid.Row="2" Margin="16,0,16,8" Padding="14,10" Visibility="Collapsed">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ui:SymbolIcon Symbol="ArrowCircleUp24" FontSize="22" VerticalAlignment="Center"
+                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="tituloVersion" FontWeight="SemiBold" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock x:Name="detalleVersion" Style="{StaticResource Secundario}" FontSize="12" />
+                </StackPanel>
+                <ui:Button Grid.Column="2" Content="Descargar" Appearance="Primary" VerticalAlignment="Center"
+                           Icon="{ui:SymbolIcon Open24}" ToolTip="Abre la página de la versión en el navegador"
+                           Click="DescargarVersion_Click" />
+                <ui:Button Grid.Column="3" Margin="8,0,0,0" Content="Ahora no" VerticalAlignment="Center"
+                           ToolTip="No volver a avisar de esta versión" Click="AhoraNo_Click" />
+            </Grid>
+        </ui:Card>
+
         <!-- Barra de acciones -->
-        <ui:Card Grid.Row="2" Margin="16,0,16,8" Padding="14">
+        <ui:Card Grid.Row="3" Margin="16,0,16,8" Padding="14">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -74,6 +99,8 @@
                     <ui:Button Content="Iniciar servicio" Margin="0,0,8,6" Click="IniciarServicio_Click" Icon="{ui:SymbolIcon Server24}"
                                Visibility="{Binding Desconectado, Converter={StaticResource BoolAVisibilidad}}"
                                ToolTip="Arranca CfeGateway.Servicio.exe en una consola (sin instalarlo como servicio de Windows)" />
+                    <ui:Button Content="Acerca de" Margin="0,0,8,6" Click="AcercaDe_Click" Icon="{ui:SymbolIcon Info24}"
+                               Appearance="Transparent" ToolTip="Versión, autor, enlaces y créditos" />
                     <ui:ProgressRing IsIndeterminate="True" Width="22" Height="22" Margin="4,0,8,6"
                                      Visibility="{Binding Ocupado, Converter={StaticResource BoolAVisibilidad}}" />
                 </WrapPanel>
@@ -89,7 +116,7 @@
         </ui:Card>
 
         <!-- Tarjetas de las carpetas: bajan de línea, nunca scroll horizontal -->
-        <ScrollViewer Grid.Row="3" Margin="16,0,8,0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer Grid.Row="4" Margin="16,0,8,0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <ItemsControl ItemsSource="{Binding Carpetas}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -152,7 +179,7 @@
         </ScrollViewer>
 
         <!-- Actividad -->
-        <ui:Card Grid.Row="4" Margin="16,0,16,16" Padding="12">
+        <ui:Card Grid.Row="5" Margin="16,0,16,16" Padding="12">
             <DockPanel Height="146">
                 <TextBlock DockPanel.Dock="Top" Text="Actividad" FontWeight="SemiBold" Margin="0,0,0,6" />
                 <ListBox ItemsSource="{Binding Actividad}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" BorderThickness="0" Background="Transparent">
